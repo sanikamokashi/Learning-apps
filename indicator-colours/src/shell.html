@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Why do indicators change colour?</title>
+<!--
+  Third-party notices
+  Baloo 2 (variable) — Copyright 2019 The Baloo 2 Project Authors, SIL Open Font License 1.1:
+__OFL__
+  Three.js r159 — MIT License:
+__THREE_LICENSE__
+-->
+<style>
+/*__CSS__*/
+html,body{margin:0;height:100%;overflow:hidden;background:#f4efe4}
+body{font-family:"Baloo 2",sans-serif}
+#app{position:fixed;inset:0;transition:background-color .6s}
+#app[data-ml-theme="dark"]{background:#0b1a2e}
+#world{position:absolute;inset:0;touch-action:none;outline:none}
+#world canvas{display:block;width:100%;height:100%}
+#world:focus-visible{outline:4px solid #774dc7;outline-offset:-6px}
+#dots{display:flex;gap:7px;margin-top:10px}
+#dots i{width:9px;height:9px;border-radius:50%;border:2px solid currentColor;opacity:.55}
+#dots i.on{background:currentColor;opacity:1}
+#dots i.miss{background:#fdae1c;border-color:#fdae1c;opacity:1}
+#restart{position:absolute;z-index:4;top:18px;right:20px}
+.marble-learning .ml-header{pointer-events:auto}
+#map-btn{display:block;margin-top:8px;padding:3px;border:0;border-radius:50%;background:transparent;cursor:pointer;line-height:0}
+#map-btn:hover{background:#ffffff22}
+#map-btn:focus-visible{outline:4px solid #774dc7;outline-offset:3px}
+#dots{display:flex;gap:7px}
+.marble-learning .ml-explanation{width:min(32vw,440px);pointer-events:none}
+#controls{pointer-events:auto;display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+#controls:empty{display:none}
+#controls .ml-control{text-shadow:none}
+#controls .ml-control--small{min-height:40px;padding:6px 12px;font-size:15px;gap:6px;opacity:.85}
+#controls .ml-control--small .ml-button-label{font-size:15px}
+#controls .ml-control--small svg{width:18px;height:18px}
+#inset-label{position:absolute;z-index:3;transform:translateX(-50%);padding:4px 12px;border:2px solid #242722;border-radius:16px;background:#fdfcfa;color:#141414;box-shadow:0 3px 0 #242722;font:500 15px "Baloo 2",sans-serif;white-space:nowrap;pointer-events:none}
+#inset-label[hidden]{display:none}
+#controls .ml-control--quietline{background:var(--ml-copy-wash,#fdfcfaed);color:inherit;border-color:currentColor;box-shadow:none;min-height:44px}
+#app[data-ml-theme="dark"] #controls .ml-control--quietline{color:#fff5df;background:#0b1a2e}
+.ml-instruction.fresh{animation:textin .35s ease-out}
+@keyframes textin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#zoomwipe{position:absolute;inset:0;z-index:15;pointer-events:none;background:#0b1a2e;clip-path:circle(0 at 50% 50%);display:grid;place-items:center}
+#zoomwipe[hidden]{display:none}
+#scaletag{font:550 clamp(30px,4vw,52px)/1 "Baloo 2",sans-serif;color:#fff5df;letter-spacing:-1px;opacity:0}
+#gallery{position:absolute;z-index:3;right:4%;top:50%;transform:translateY(-50%);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(52vw,600px)}
+#gallery[hidden]{display:none}
+#gallery button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px 12px;border:2px solid #242722;border-radius:22px;background:#fdfcfa;box-shadow:0 4px 0 #242722;cursor:pointer;font:500 17px "Baloo 2",sans-serif;color:#141414}
+#gallery button svg{width:72px;height:72px}
+#gallery button[aria-pressed="true"]{background:#ffda72;box-shadow:0 4px 0 #242722,inset 0 0 0 3px #fff}
+#gallery button:focus-visible{outline:4px solid #774dc7;outline-offset:4px}
+#palette{position:absolute;z-index:3;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;max-width:calc(100% - 24px)}
+#palette[hidden]{display:none}
+#palette button{width:44px;height:44px;border-radius:50%;border:3px solid #141414;box-shadow:0 3px 0 #141414;cursor:pointer}
+#palette button.rainbow{width:auto;height:44px;padding:0 16px;border-radius:22px;background:linear-gradient(90deg,#8c00ff,#0050ff,#00c040,#ffe000,#ff8c00,#ff2020);color:#141414;font:600 16px "Baloo 2",sans-serif;text-shadow:0 0 6px #fff,0 0 2px #fff}
+#palette button:focus-visible{outline:4px solid #774dc7;outline-offset:3px}
+#legend{position:absolute;z-index:12;left:40px;top:300px;width:min(360px,calc(100% - 32px));padding:16px 18px;border:2px solid #242722;border-radius:22px;background:#fdfcfa;box-shadow:0 5px 0 #242722;color:#141414;font:500 17px/1.3 "Baloo 2",sans-serif}
+#legend[hidden]{display:none}
+#legend .legend-close{position:absolute;right:6px;top:6px;width:40px;height:40px;border:0;border-radius:50%;background:transparent;cursor:pointer;display:grid;place-items:center}
+#legend .legend-close:hover{background:#efe7ce}
+#legend .legend-close svg{width:20px;height:20px;fill:none;stroke:#141414;stroke-width:2.4;stroke-linecap:round}
+#legend ul{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+#legend li{display:flex;align-items:center;gap:12px}
+#legend svg{flex:none;width:58px;height:30px}
+#map{position:absolute;inset:0;z-index:25;display:grid;place-items:center;background:#0b1a2ecc;padding:20px}
+#map[hidden]{display:none}
+#map-card{width:min(460px,100%);padding:22px;border:2px solid #242722;border-radius:24px;background:#fdfcfa;box-shadow:0 5px 0 #242722;color:#141414}
+#map-card h2{margin:0 0 14px;font:500 22px "Baloo 2",sans-serif}
+#map-list{display:grid;gap:10px;margin-bottom:14px}
+#map-list .ml-control{justify-content:flex-start;width:100%}
+#inset::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 7px #3d4450}
+#inset-handle{position:absolute;z-index:2;width:22px;height:74px;border:2px solid #242722;border-radius:11px;background:#3d4450;transform-origin:50% 0;pointer-events:none}
+#inset-handle[hidden]{display:none}
+#controls .swatch{width:22px;height:22px;border-radius:50%;border:2px solid #242722;flex:none}
+#meter{position:absolute;z-index:3;right:24px;bottom:24px;display:flex;align-items:center;gap:14px;padding:12px 14px;border:2px solid #242722;border-radius:22px;background:#fdfcfa;box-shadow:0 4px 0 #242722;color:#141414}
+#meter[hidden]{display:none}
+#spectrum{width:360px;height:74px;display:block;touch-action:none}
+#spectrum.tappable{cursor:pointer}
+#wheel{width:92px;height:92px;display:block}
+
+#inset{position:absolute;z-index:3;top:76px;right:34px;width:140px;height:140px;border:2px solid #242722;border-radius:50%;box-shadow:0 4px 0 #242722;pointer-events:none;overflow:hidden}
+#inset[hidden]{display:none}
+#kbd-target{position:absolute;z-index:4;width:46px;height:46px;margin:-23px 0 0 -23px;border:4px solid #774dc7;border-radius:50%;pointer-events:none;box-shadow:0 0 0 3px #fff}
+#kbd-target[hidden]{display:none}
+#packets{position:absolute;inset:0;width:100%;height:100%;z-index:1;touch-action:none;outline:none}
+#packets[hidden],#chart[hidden]{display:none}
+#packets:focus-visible{outline:4px solid #774dc7;outline-offset:-6px}
+#chart{position:absolute;z-index:3;right:24px;bottom:150px;width:280px;height:190px;border:2px solid #242722;border-radius:22px;background:#fdfcfa;box-shadow:0 4px 0 #242722}
+#peel{position:absolute;inset:0;z-index:20;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:24px;padding:40px 7%;background:radial-gradient(circle at 72% 50%,#fbf3ee 0,#f4efe4 60%);font-family:"Baloo 2",sans-serif;color:#253e38}
+#peel[hidden]{display:none}
+#peel-question{margin:0 0 30px;font:550 clamp(38px,4.4vw,64px)/1.06 "Baloo 2",sans-serif;letter-spacing:-1.2px;text-wrap:balance}
+#peel-onion{width:min(40vw,440px);height:auto;justify-self:center}
+#peel-go{min-height:56px;padding:12px 22px;font-size:19px}
+.peel-in #peel-onion{animation:peelspin .9s cubic-bezier(.2,.8,.2,1)}
+@keyframes peelspin{from{transform:scale(1.25) rotate(-12deg);opacity:0}to{transform:none;opacity:1}}
+#fail{position:absolute;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:#f4efe4;font:550 26px/1.25 "Baloo 2",sans-serif;text-align:center}
+#fail[hidden]{display:none}
+.marble-learning .ml-explanation{top:22%}
+#app[data-ml-theme="dark"] .ml-explanation{--ml-explanation-accent:#8bc8fa}
+@media (max-width:800px){
+  #peel{grid-template-columns:1fr;grid-template-rows:auto 1fr;padding:70px 24px 40px;align-content:start}
+  #peel-onion{grid-row:2;width:min(72vw,320px)}
+  #peel-question{font-size:clamp(30px,8.4vw,44px);margin-bottom:22px}
+  #chart{top:auto;right:auto;left:12px;bottom:120px;width:190px;height:129px}
+  #meter{left:12px;right:12px;top:auto;justify-content:center;padding:8px 10px;gap:10px;bottom:16px}
+  .marble-learning .ml-explanation{width:calc(100% - 40px)}
+  #gallery{left:16px;right:16px;top:auto;bottom:18px;transform:none;width:auto;gap:8px}
+  #gallery button{font-size:14px;padding:6px 4px 8px}
+  #gallery button svg{width:48px;height:48px}
+
+  #spectrum{width:min(240px,calc(100vw - 140px));height:54px}
+  #wheel{width:64px;height:64px}
+  #inset{top:auto;bottom:120px;right:14px;width:104px;height:104px}
+  #restart{top:12px;right:12px}
+  #controls{gap:8px;margin-top:12px}
+}
+@media (max-width:800px){
+  #app[data-ml-theme="light"] .ml-explanation{background:linear-gradient(90deg,#f4efe4f2,#f4efe4d9);padding:6px 10px 8px 14px;border-radius:0 14px 14px 0}
+  #app[data-ml-theme="dark"] .ml-explanation{background:linear-gradient(90deg,#0b1a2ef0,#0b1a2ed0);padding:6px 10px 8px 14px;border-radius:0 14px 14px 0}
+}
+@media (max-height:620px) and (min-width:801px){
+  #inset{width:140px;height:140px;top:60px}
+  #meter{bottom:20px}
+}
+</style>
+</head>
+<body>
+<div id="app" class="marble-learning" data-ml-theme="light">
+  <main class="ml-stage">
+    <div id="world" tabindex="-1" aria-label="Molecule model. Drag to turn it."></div>
+    <canvas id="packets" hidden tabindex="-1" aria-label="Light packets and an electron's energy step. Use up and down arrows to change the jump."></canvas>
+    <canvas id="chart" hidden width="560" height="380" role="img" aria-label="Chart of double bonds against absorbed wavelength"></canvas>
+    <header class="ml-header"><h1 class="ml-title" id="title"></h1><button id="map-btn" type="button" aria-label="Layer map: jump to any layer"><span id="dots" aria-hidden="true"></span></button></header>
+    <aside class="ml-explanation" id="explain"><p class="ml-instruction" id="instruction" role="status" aria-live="polite"></p><div id="controls"></div></aside>
+    <aside id="meter" aria-label="Light meter: which colours are absorbed">
+      <canvas id="spectrum" width="600" height="124" role="img" aria-label="Spectrum"></canvas>
+      <canvas id="wheel" width="168" height="168" role="img" aria-label="Colour wheel"></canvas>
+    </aside>
+    <div id="inset" aria-hidden="true" hidden></div><div id="inset-handle" hidden></div><div id="inset-label" hidden></div>
+    <div id="kbd-target" hidden></div>
+    <button id="restart" class="ml-control ml-control--quiet ml-control--icon-only" type="button" aria-label="Start again">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+    <section id="peel" hidden aria-labelledby="peel-question">
+      <div id="peel-copy"><h2 id="peel-question"></h2>
+        <button id="peel-go" class="ml-control ml-control--primary" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v13m-6-6 6 6 6-6"/></svg><span class="ml-button-label"></span></button></div>
+      <svg id="peel-onion" viewBox="0 0 440 440" aria-hidden="true"></svg>
+    </section>
+    <div id="zoomwipe" hidden><span id="scaletag">× 10 000 000</span></div>
+    <div id="gallery" hidden></div>
+    <div id="palette" hidden></div>
+    <aside id="legend" hidden aria-label="Molecule key" data-vocab-skip></aside>
+    <section id="map" hidden aria-labelledby="map-title"><div id="map-card"><h2 id="map-title">Jump to a layer</h2><div id="map-list"></div>
+      <button id="map-close" class="ml-control" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg><span class="ml-button-label">Close</span></button></div></section>
+    <div id="fail" hidden>This experience needs a browser with 3D graphics (WebGL) turned on. Try another browser or device.</div>
+  </main>
+</div>
+<script>
+window.learningVocabularyOptions = {
+  entries: [
+    ['molecule', ['molecule', 'molecules'], 'A group of atoms held together by bonds.'],
+    ['indicator', ['indicator', 'indicators'], 'A substance that changes colour depending on how acidic or basic a liquid is.'],
+    ['absorb', ['absorb', 'absorbs', 'absorbed', 'absorbing'], 'To soak up. When a molecule absorbs light, that light stops travelling on and its energy goes into the molecule.'],
+    ['electron', ['electron', 'electrons'], 'A tiny particle with a negative charge. Electrons form the bonds that hold atoms together.'],
+    ['electron highway', ['electron highway', 'electron highways', 'highway', 'highways'], 'Our name for a chain of alternating single and double bonds. Electrons can spread out along the whole chain. Chemists call it a conjugated system.'],
+    ['double bond', ['double bond', 'double bonds'], 'Two atoms sharing two pairs of electrons. It is drawn as two sticks.'],
+    ['ultraviolet', ['ultraviolet', 'UV'], 'Light with a shorter wavelength than violet. Our eyes cannot see it.'],
+    ['wavelength', ['wavelength', 'wavelengths'], 'The distance from one wave peak to the next. For visible light it is tiny: about 400 to 700 nanometres.'],
+    ['nanometre', ['nanometre', 'nanometres', 'nm'], 'One billionth of a metre.'],
+    ['spectrum', ['spectrum'], 'All the colours of light spread out in order of wavelength, like a rainbow.'],
+    ['complementary', ['complementary', 'opposite colour'], 'The colour on the opposite side of the colour wheel.'],
+    ['phenolphthalein', ['phenolphthalein'], 'An indicator used in labs. Pronounced “fee-nol-THAL-een”.'],
+    ['methyl orange', ['methyl orange'], 'An indicator dye made of two rings joined by a bridge of two nitrogen atoms.'],
+    ['thymolphthalein', ['thymolphthalein'], 'A close relative of phenolphthalein with extra carbon groups on its rings.'],
+    ['anthocyanin', ['anthocyanin', 'anthocyanins'], 'A family of coloured molecules in plants such as red cabbage, blueberries and roses.'],
+    ['base', ['base', 'bases'], 'A substance that can take H⁺ ions away. Alkalis are bases that dissolve in water.'],
+    ['acid', ['acid', 'acids'], 'A substance that can give away H⁺ ions.'],
+    ['ion', ['ion', 'ions'], 'An atom or group of atoms with an electric charge.'],
+    ['carbon', ['carbon'], 'The element that makes the backbone of these molecules. It usually makes four bonds.'],
+    ['spare pair', ['spare pair', 'spare pairs'], 'Two electrons on an atom that are not shared in a bond. They can grab an H⁺ like a free hand.'],
+    ['bond', ['bond', 'bonds'], 'Two atoms holding on to a shared pair of electrons.'],
+    ['hydrogen chloride', ['hydrogen chloride'], 'A gas made of one hydrogen and one chlorine atom. Dissolved in water it makes hydrochloric acid.'],
+    ['chlorine', ['chlorine'], 'An element that pulls very hard on shared electrons.'],
+    ['ammonia', ['ammonia'], 'A molecule of one nitrogen and three hydrogens. It smells sharp, and it is a base.'],
+    ['ammonium', ['ammonium'], 'Ammonia after it has grabbed an extra H⁺.'],
+    ['carbonic acid', ['carbonic acid'], 'An acid that falls apart into water and carbon dioxide almost as soon as it forms.'],
+    ['carbon dioxide', ['carbon dioxide'], 'A gas made of one carbon and two oxygens. It makes the bubbles in fizzy drinks.'],
+    ['methylamine', ['methylamine'], 'A small molecule like ammonia with a carbon group attached.'],
+    ['lycopene', ['lycopene'], 'The molecule that makes tomatoes red.'],
+    ['packet', ['packet', 'packets'], 'A tiny bundle of light energy. Scientists call it a photon.'],
+    ['energy jump', ['energy jump'], 'The energy an electron needs to move up to a higher energy level. Light can supply it.']
+  ]
+};
+</script>
+<script>/*__VOCAB__*/</script>
+<script>/*__THREE__*/</script>
+<script>
+/*__OPENING__*/
+/*__APP__*/
+</script>
+</body>
+</html>
