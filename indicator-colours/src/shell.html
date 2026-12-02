@@ -331,6 +331,46 @@ button.binh:hover{background:#ffffff0d}
   #gallery button{font-size:14px;padding:6px 4px 8px}
   #gallery button svg{width:44px;height:44px}
 }
+
+/* stage actions: everything tappable on the stage wears the same thin dashed yellow outline */
+#stage-acts{position:fixed;inset:0;z-index:6;pointer-events:none}
+.stg{--tap:#ffd84a;position:absolute;pointer-events:auto;font:600 16px "Baloo 2",sans-serif;color:var(--tap);-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+.stg[hidden]{display:none}
+.stg svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.stg-frame{background:transparent;border:2px dashed var(--tap);border-radius:14px;padding:0;cursor:pointer;min-width:44px;min-height:44px;animation:stg-pulse 2.4s ease-in-out infinite}
+.stg-frame.round{border-radius:50%}
+.stg-frame:hover,.stg-frame:focus-visible{background:rgba(255,216,74,.1);outline:none}
+.stg-chip{position:absolute;left:50%;top:100%;transform:translate(-50%,8px);display:inline-flex;gap:5px;align-items:center;white-space:nowrap;padding:1px 10px 1px 8px;border-radius:999px;background:rgba(8,16,30,.88);border:1.5px dashed var(--tap);font-size:15px;line-height:24px}
+.stg-chip svg{width:16px;height:16px}
+.stg-button{transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px 0 12px;border-radius:999px;background:rgba(8,16,30,.88);border:2px dashed var(--tap);cursor:pointer;white-space:nowrap}
+.stg-button.icon-only{width:44px;padding:0;justify-content:center}
+.stg-button.icon-only svg{width:22px;height:22px}
+.stg-button:hover,.stg-button:focus-visible{background:rgba(52,44,10,.92);outline:none}
+.stg.off{opacity:.28;pointer-events:none;animation:none}
+.stg-progress{transform:translate(-50%,-50%);width:170px;padding:7px 12px 6px;border-radius:12px;background:rgba(8,16,30,.88);border:1.5px solid rgba(255,216,74,.4);text-align:center;font-size:15px;line-height:20px}
+.stg-progress i{display:block;height:6px;width:0;border-radius:3px;background:var(--tap);margin-bottom:4px}
+@keyframes stg-pulse{50%{border-color:rgba(255,216,74,.4)}}
+@media (prefers-reduced-motion:reduce){.stg-frame{animation:none}}
+/* a bottle you can't use yet: no outline, just a small tag; tapping it points the way */
+.stg-frame.locked{border-color:transparent;animation:none}
+.stg-frame.locked:hover{background:transparent}
+.stg-frame.bottle:not(.locked) .stg-chip{display:none}
+.stg-frame.locked .stg-chip{top:0;transform:translate(-50%,-50%);border-style:solid;border-color:#ffffff40;color:#cfd8e6;font-size:13px;line-height:20px}
+.stg-point{position:absolute;z-index:2;transform:translate(-50%,-100%);display:flex;align-items:center;gap:8px;max-width:240px;padding:8px 12px;border-radius:14px;background:#fdfcfa;color:#141414;font:600 15px/1.25 "Baloo 2",sans-serif;box-shadow:0 6px 18px #0006;pointer-events:none;animation:stg-pop .25s ease-out}
+.stg-point svg{width:22px;height:22px;flex:none;fill:none;stroke:#141414;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+@keyframes stg-pop{from{opacity:0;transform:translate(-50%,-90%)}}
+.point-here{animation:point-here .6s ease-in-out 3 !important;outline:3px solid #ffd84a !important;outline-offset:4px;border-radius:16px}
+@keyframes point-here{50%{outline-color:transparent}}
+/* long answers wrap inside their button instead of spilling out */
+.opt .ml-button-label{white-space:normal;flex:1 1 auto;min-width:0;overflow-wrap:break-word}
+.stg-tag{transform:translate(-50%,-50%);padding:2px 12px;border-radius:999px;background:#fdfcfa;color:#141414;border:1.5px solid #141414;font-size:15px;line-height:24px;white-space:nowrap;pointer-events:none;animation:stg-pop .25s ease-out}
+#crowd{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+.stg-frame.grab{cursor:grab;touch-action:none;background:rgba(255,216,74,.12)}
+.stg-frame.grab:active{cursor:grabbing}
+.stg-frame.socket{pointer-events:none;min-width:0;min-height:0;opacity:.55;animation:none}
+#sort .sort-go{position:static;transform:none;align-self:center;flex-shrink:0}
+#palette{outline:2px dashed #ffd84a;outline-offset:6px;border-radius:28px}
+@media (max-width:620px){.stg-button{font-size:14px;min-height:40px;padding:0 12px 0 10px}.stg-button.icon-only{width:40px}}
 </style>
 </head>
 <body>
@@ -338,6 +378,7 @@ button.binh:hover{background:#ffffff0d}
   <main class="ml-stage">
     <div id="world" tabindex="-1" aria-label="Molecule model. Drag to turn it."></div>
     <canvas id="packets" hidden tabindex="-1" aria-label="Light packets and an electron's energy step. Use up and down arrows to change the jump."></canvas>
+    <canvas id="crowd" hidden aria-hidden="true"></canvas>
     <canvas id="chart" hidden width="560" height="380" role="img" aria-label="Chart of double bonds against absorbed wavelength"></canvas>
     <header id="top">
       <div class="brand" data-vocab-skip><b>Why do indicators change colour?</b><span id="where"></span></div>
@@ -376,6 +417,7 @@ button.binh:hover{background:#ffffff0d}
     <div id="sort" hidden data-vocab-skip></div>
     <div id="gallery" hidden></div>
     <div id="palette" hidden></div>
+    <div id="stage-acts"></div>
     <aside id="legend" hidden aria-label="Molecule key" data-vocab-skip></aside>
     <aside id="basics" hidden aria-labelledby="basics-h">
       <div class="bhead"><h2 id="basics-h">Basics</h2><button class="x" id="basics-close" type="button" aria-label="Close Basics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>

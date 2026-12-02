@@ -692,6 +692,46 @@ button.binh:hover{background:#ffffff0d}
   #gallery button{font-size:14px;padding:6px 4px 8px}
   #gallery button svg{width:44px;height:44px}
 }
+
+/* stage actions: everything tappable on the stage wears the same thin dashed yellow outline */
+#stage-acts{position:fixed;inset:0;z-index:6;pointer-events:none}
+.stg{--tap:#ffd84a;position:absolute;pointer-events:auto;font:600 16px "Baloo 2",sans-serif;color:var(--tap);-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+.stg[hidden]{display:none}
+.stg svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.stg-frame{background:transparent;border:2px dashed var(--tap);border-radius:14px;padding:0;cursor:pointer;min-width:44px;min-height:44px;animation:stg-pulse 2.4s ease-in-out infinite}
+.stg-frame.round{border-radius:50%}
+.stg-frame:hover,.stg-frame:focus-visible{background:rgba(255,216,74,.1);outline:none}
+.stg-chip{position:absolute;left:50%;top:100%;transform:translate(-50%,8px);display:inline-flex;gap:5px;align-items:center;white-space:nowrap;padding:1px 10px 1px 8px;border-radius:999px;background:rgba(8,16,30,.88);border:1.5px dashed var(--tap);font-size:15px;line-height:24px}
+.stg-chip svg{width:16px;height:16px}
+.stg-button{transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px 0 12px;border-radius:999px;background:rgba(8,16,30,.88);border:2px dashed var(--tap);cursor:pointer;white-space:nowrap}
+.stg-button.icon-only{width:44px;padding:0;justify-content:center}
+.stg-button.icon-only svg{width:22px;height:22px}
+.stg-button:hover,.stg-button:focus-visible{background:rgba(52,44,10,.92);outline:none}
+.stg.off{opacity:.28;pointer-events:none;animation:none}
+.stg-progress{transform:translate(-50%,-50%);width:170px;padding:7px 12px 6px;border-radius:12px;background:rgba(8,16,30,.88);border:1.5px solid rgba(255,216,74,.4);text-align:center;font-size:15px;line-height:20px}
+.stg-progress i{display:block;height:6px;width:0;border-radius:3px;background:var(--tap);margin-bottom:4px}
+@keyframes stg-pulse{50%{border-color:rgba(255,216,74,.4)}}
+@media (prefers-reduced-motion:reduce){.stg-frame{animation:none}}
+/* a bottle you can't use yet: no outline, just a small tag; tapping it points the way */
+.stg-frame.locked{border-color:transparent;animation:none}
+.stg-frame.locked:hover{background:transparent}
+.stg-frame.bottle:not(.locked) .stg-chip{display:none}
+.stg-frame.locked .stg-chip{top:0;transform:translate(-50%,-50%);border-style:solid;border-color:#ffffff40;color:#cfd8e6;font-size:13px;line-height:20px}
+.stg-point{position:absolute;z-index:2;transform:translate(-50%,-100%);display:flex;align-items:center;gap:8px;max-width:240px;padding:8px 12px;border-radius:14px;background:#fdfcfa;color:#141414;font:600 15px/1.25 "Baloo 2",sans-serif;box-shadow:0 6px 18px #0006;pointer-events:none;animation:stg-pop .25s ease-out}
+.stg-point svg{width:22px;height:22px;flex:none;fill:none;stroke:#141414;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+@keyframes stg-pop{from{opacity:0;transform:translate(-50%,-90%)}}
+.point-here{animation:point-here .6s ease-in-out 3 !important;outline:3px solid #ffd84a !important;outline-offset:4px;border-radius:16px}
+@keyframes point-here{50%{outline-color:transparent}}
+/* long answers wrap inside their button instead of spilling out */
+.opt .ml-button-label{white-space:normal;flex:1 1 auto;min-width:0;overflow-wrap:break-word}
+.stg-tag{transform:translate(-50%,-50%);padding:2px 12px;border-radius:999px;background:#fdfcfa;color:#141414;border:1.5px solid #141414;font-size:15px;line-height:24px;white-space:nowrap;pointer-events:none;animation:stg-pop .25s ease-out}
+#crowd{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+.stg-frame.grab{cursor:grab;touch-action:none;background:rgba(255,216,74,.12)}
+.stg-frame.grab:active{cursor:grabbing}
+.stg-frame.socket{pointer-events:none;min-width:0;min-height:0;opacity:.55;animation:none}
+#sort .sort-go{position:static;transform:none;align-self:center;flex-shrink:0}
+#palette{outline:2px dashed #ffd84a;outline-offset:6px;border-radius:28px}
+@media (max-width:620px){.stg-button{font-size:14px;min-height:40px;padding:0 12px 0 10px}.stg-button.icon-only{width:40px}}
 </style>
 </head>
 <body>
@@ -699,6 +739,7 @@ button.binh:hover{background:#ffffff0d}
   <main class="ml-stage">
     <div id="world" tabindex="-1" aria-label="Molecule model. Drag to turn it."></div>
     <canvas id="packets" hidden tabindex="-1" aria-label="Light packets and an electron's energy step. Use up and down arrows to change the jump."></canvas>
+    <canvas id="crowd" hidden aria-hidden="true"></canvas>
     <canvas id="chart" hidden width="560" height="380" role="img" aria-label="Chart of double bonds against absorbed wavelength"></canvas>
     <header id="top">
       <div class="brand" data-vocab-skip><b>Why do indicators change colour?</b><span id="where"></span></div>
@@ -737,6 +778,7 @@ button.binh:hover{background:#ffffff0d}
     <div id="sort" hidden data-vocab-skip></div>
     <div id="gallery" hidden></div>
     <div id="palette" hidden></div>
+    <div id="stage-acts"></div>
     <aside id="legend" hidden aria-label="Molecule key" data-vocab-skip></aside>
     <aside id="basics" hidden aria-labelledby="basics-h">
       <div class="bhead"><h2 id="basics-h">Basics</h2><button class="x" id="basics-close" type="button" aria-label="Close Basics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
@@ -1440,21 +1482,24 @@ const PAL = {
 const SM = { top: toon(PAL.story.top), front: toon(PAL.story.front), shelf: toon(PAL.story.shelf), water: toon(PAL.story.water), waterH: toon(PAL.story.waterH),
   disc: new THREE.MeshBasicMaterial({ color: PAL.story.disc }), ring: new THREE.MeshBasicMaterial({ color: PAL.story.ring }) };
 let benchCab = null; const shelfProps = [];
+// The back shelf lives in its own group so it can be fitted to each screen (see placeShelf): its left
+// end sits at the group's origin, on the shelf's top surface, and the board runs far off both sides.
+const shelfGroup = new THREE.Group(), SHELF_H = 1.9, SHELF_MIN_Y = 3.1; bench.add(shelfGroup);
 {
   const top = outline(new THREE.Mesh(new THREE.BoxGeometry(16, .5, 6), SM.top), 1.01); top.position.set(0, -.25, -.4); bench.add(top);
   const front = new THREE.Mesh(new THREE.BoxGeometry(40, 14, .2), SM.front); front.position.set(0, -7.4, 2.5); bench.add(front);
   // shelf + bottles
-  const shelf = outline(new THREE.Mesh(new THREE.BoxGeometry(9, .22, 1.1), SM.shelf), 1.02); shelf.position.set(-1.4, 3.6, -3.3); bench.add(shelf);
+  const shelf = outline(new THREE.Mesh(new THREE.BoxGeometry(80, .22, 1.1), SM.shelf), 1.02); shelf.position.set(0, -.11, 0); shelfGroup.add(shelf);
   const bottle = (x, body, cap, h = 1.3) => {
     const g = new THREE.Group();
     const b = outline(new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, h, 28), toon(body)), 1.07); b.position.y = h / 2; g.add(b);
     const n = outline(new THREE.Mesh(new THREE.CylinderGeometry(.2, .32, .35, 20), toon(body)), 1.1); n.position.y = h + .17; g.add(n);
     const c = outline(new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .28, 20), toon(cap)), 1.1); c.position.y = h + .45; g.add(c);
     const l = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, h * .4, 28, 1, true), toon('#fdfcfa')); l.position.y = h * .5; g.add(l);
-    g.position.set(x, 3.71, -3.3); bench.add(g); return g;
+    g.position.set(x + 5.5, 0, 0); shelfGroup.add(g); return g;
   };
   shelfProps.push(bottle(-5, '#7a4a2a', '#e0322b'), bottle(-3.8, '#d9e6ea', '#2f63d6', 1.1), bottle(-2.6, '#8fbfa8', '#f3cf1c', .9));
-  const flask = outline(new THREE.Mesh(new THREE.ConeGeometry(.55, 1.1, 28), toon('#cfe9f2')), 1.07); flask.position.set(.4, 4.27, -3.3); bench.add(flask); shelfProps.push(flask);
+  const flask = outline(new THREE.Mesh(new THREE.ConeGeometry(.55, 1.1, 28), toon('#cfe9f2')), 1.07); flask.position.set(5.9, .56, 0); shelfGroup.add(flask); shelfProps.push(flask);
   // red cabbage
   const cab = new THREE.Group();
   const core = outline(new THREE.Mesh(new THREE.SphereGeometry(.75, 32, 20), toon('#7d3f98')), 1.05); cab.add(core);
@@ -1907,7 +1952,22 @@ const sleep = s => tween(s, () => {});
 const views = {}; let activeMol = null;
 let camFrom = null, camTo = null, camT = 1, camId = 0, refitPending = false;
 const camState = { pos: new THREE.Vector3(0, 3.2, 12), look: new THREE.Vector3(0, 1.2, 0), offX: 0, offY: 0 };
+let shelfFor = '', shelfCheck = 0;
+const shelfCam = new THREE.PerspectiveCamera(), shelfRay = new THREE.Raycaster(), shelfPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 3.3);
+// Keep the back shelf whole on every screen: its props sit just under the top bar, starting a little
+// in from the left edge of the scene. Worked out for where the camera is going, so it doesn't slide
+// while the camera glides. Short screens get smaller props rather than a shelf on top of the glass.
+function placeShelf(pos, look) {
+  shelfCam.copy(camera); shelfCam.position.set(...pos); shelfCam.lookAt(new THREE.Vector3(...look)); shelfCam.updateMatrixWorld(true);
+  const vr = visRect(), hit = new THREE.Vector3(); shelfFor = [vr.x, vr.y, innerWidth, innerHeight].join();
+  shelfRay.setFromCamera(new THREE.Vector2((vr.x + 18) / innerWidth * 2 - 1, -((vr.y + 14) / innerHeight) * 2 + 1), shelfCam);
+  if (!shelfRay.ray.intersectPlane(shelfPlane, hit)) return;
+  bench.worldToLocal(hit);
+  const k = clamp((hit.y - SHELF_MIN_Y) / SHELF_H, .55, 1);
+  shelfGroup.scale.setScalar(k); shelfGroup.position.set(hit.x, Math.min(hit.y - SHELF_H * k, 5.4), -3.3);
+}
 function setCamera(pos, look, dur = 1.4) {
+  if (!activeMol) placeShelf(pos, look);
   camFrom = { pos: camState.pos.clone(), look: camState.look.clone() };
   camTo = { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look) };
   const id = ++camId; camT = 0; return tween(dur, t => { if (id === camId) camT = ease(t); });
@@ -1939,8 +1999,11 @@ function step(now) {
   renderer.render(scene, camera);
   if (!$('#inset').hidden) insetRenderer.render(scene, insetCam);
   if (packets.on) drawPackets(dt);
+  if (crowd.on) drawCrowd(dt);
   if (stringViz) stringViz.update(dt);
-  updateKbdTarget();
+  updateKbdTarget(); updateStageActs();
+  // the visible area can change after a camera move starts (the cover closing, a resize): fit the shelf again once settled
+  if (!activeMol && !camTo && (shelfCheck += dt) > .4) { shelfCheck = 0; const vr = visRect(); if ([vr.x, vr.y, innerWidth, innerHeight].join() !== shelfFor) placeShelf(camState.pos.toArray(), camState.look.toArray()); }
   placeMeter();
 }
 // The part of the screen the 3D scene can use: below the top bar, left of the panel
@@ -2107,7 +2170,7 @@ function slideAbsorb(to, dur = 1.6) {
 
 // ───────────────────────── UI helpers ─────────────────────────
 const ICON = {
-  arrow: 'M4 12h15m-6-6 6 6-6 6', up: 'M12 20V5m-6 6 6-6 6 6', down: 'M12 4v15m-6-6 6 6 6-6', zoom: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 20 20M10.5 7.5v6M7.5 10.5h6',
+  plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', arrow: 'M4 12h15m-6-6 6 6-6 6', up: 'M12 20V5m-6 6 6-6 6 6', down: 'M12 4v15m-6-6 6 6 6-6', zoom: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 20 20M10.5 7.5v6M7.5 10.5h6',
   back: 'M20 12H5m6-6-6 6 6 6', check: 'm5 12.5 4.5 4.5L19 7', hint: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3Z',
   acid: 'M12 3s-5 6.2-5 10a5 5 0 0 0 10 0c0-3.8-5-10-5-10Z', base: 'M8 3h8M9 3v6.5L4.5 18A2 2 0 0 0 6.3 21h11.4a2 2 0 0 0 1.8-3L15 9.5V3',
   replay: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5', star: 'm12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z',
@@ -2387,6 +2450,66 @@ function startPick(candidates, onPick, label) {
 }
 function endPick() { pick = null; world.tabIndex = -1; world.setAttribute('aria-label', 'Molecule model. Drag to turn it.'); }
 let benchTap = null;
+
+// ───────────────────────── stage actions ─────────────────────────
+// Everything the child does happens on the stage; the panel keeps the story, the questions and
+// moving on (Next, Back, Hint). Anything tappable on the stage wears the same thin dashed yellow
+// outline: a frame around a thing in the scene, or a button standing on the stage.
+const _sb = new THREE.Box3(), _sv = new THREE.Vector3();
+const shownIn3D = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+function screenRect(objs) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const o of [].concat(objs)) {
+    if (!o || !shownIn3D(o)) continue;
+    _sb.makeEmpty(); o.updateWorldMatrix(true, true);
+    o.traverseVisible(c => { if (c.isMesh && c.geometry && c.material !== INK) { if (!c.geometry.boundingBox) c.geometry.computeBoundingBox(); _sb.union(c.geometry.boundingBox.clone().applyMatrix4(c.matrixWorld)); } });
+    if (_sb.isEmpty()) continue;
+    for (let i = 0; i < 8; i++) {
+      _sv.set(i & 1 ? _sb.max.x : _sb.min.x, i & 2 ? _sb.max.y : _sb.min.y, i & 4 ? _sb.max.z : _sb.min.z);
+      const [x, y] = project(_sv); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+  }
+  return x1 > x0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+// a frame around some atoms of the molecule on show (r: the atom's radius on screen, roughly)
+function atomsRect(ids, r = 22) {
+  if (!activeMol) return null; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false;
+  for (const id of ids) { const w = pickWorld(id); if (!w) continue; any = true; const [x, y] = project(w); x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); }
+  return any ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+const stageActs = new Set();
+const above = (r, gap = 34) => r && { x: r.x + r.w / 2, y: r.y - gap };
+const below = (r, gap = 30) => r && { x: r.x + r.w / 2, y: r.y + r.h + gap };
+// kind 'frame': rect() gives {x,y,w,h} to outline (pad adds room around it); chip is an optional word under it.
+// kind 'button': rect() gives {x,y}, the button's centre. kind 'progress': a bar that fills by itself.
+function stageAct({ kind = 'frame', rect, label, chip, icon, onTap, pad = 8, persist = false, when = null, cls = '', locked = null }) {
+  const el = document.createElement(kind === 'progress' || kind === 'tag' ? 'div' : 'button');
+  el.className = 'stg stg-' + kind + (cls ? ' ' + cls : '') + (kind === 'button' && chip === '' ? ' icon-only' : '');
+  if (kind === 'tag') { el.textContent = label; }
+  else if (kind === 'progress') { el.setAttribute('role', 'progressbar'); el.setAttribute('aria-label', label); el.innerHTML = '<i></i><span></span>'; el.querySelector('span').textContent = label; }
+  else {
+    el.type = 'button'; el.setAttribute('aria-label', label);
+    if (kind === 'button') { el.innerHTML = (icon ? svg(ICON[icon]) : '') + (chip === '' ? '' : '<span></span>'); if (chip !== '') el.querySelector('span').textContent = chip || label; }
+    else if (chip) { const c = document.createElement('span'); c.className = 'stg-chip'; c.innerHTML = (icon ? svg(ICON[icon]) : ''); c.append(chip); el.append(c); }
+    el.addEventListener('click', e => { e.stopPropagation(); if (busy || (when && !when())) return; onTap(); });
+    el.addEventListener('pointerdown', e => e.stopPropagation());
+  }
+  $('#stage-acts').append(el);
+  const a = { el, kind, rect, pad, persist, when, locked, remove() { el.remove(); stageActs.delete(a); }, set(k) { el.querySelector('i').style.width = (k * 100).toFixed(1) + '%'; } };
+  stageActs.add(a); placeStageAct(a); return a;
+}
+function placeStageAct(a) {
+  const r = a.rect(); if (!r) { a.el.hidden = true; return; }
+  a.el.hidden = false; const s = a.el.style;
+  if (a.kind === 'frame') { s.left = (r.x - a.pad) + 'px'; s.top = (r.y - a.pad) + 'px'; s.width = (r.w + a.pad * 2) + 'px'; s.height = (r.h + a.pad * 2) + 'px'; }
+  else { s.left = r.x + 'px'; s.top = r.y + 'px'; }
+  a.el.classList.toggle('off', (a.kind !== 'progress' && a.kind !== 'tag' && busy) || (a.when ? !a.when() : false));
+  if (a.locked) a.el.classList.toggle('locked', !!a.locked());
+}
+function updateStageActs() { for (const a of stageActs) placeStageAct(a); }
+function clearStageActs() { for (const a of [...stageActs]) if (!a.persist) a.remove(); }
+// one-off actions: the outline goes away as soon as it's used
+const tapOnce = (spec) => { const a = stageAct({ ...spec, onTap: () => { a.remove(); spec.onTap(); } }); return a; };
 function glassAt(x, y) {
   const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
   for (let i = 0; i < glasses.length; i++) if (glasses[i].g.visible && ray.intersectObject(glasses[i].g, true).length) return i;
@@ -2499,7 +2622,7 @@ function setLightMode(mode, seenHex) {
 }
 function hideExtras() {
   solid.visible = eye.visible = bounce.visible = false; coverSolid(false);
-  packets.on = false; $('#packets').hidden = true; $('#chart').hidden = true; $('#palette').hidden = true; $('#gallery').hidden = true;
+  packets.on = false; $('#packets').hidden = true; if (typeof showCrowd === 'function') showCrowd(false); $('#chart').hidden = true; $('#palette').hidden = true; $('#gallery').hidden = true;
   if (stringViz) stringViz.show(false);
   for (const b of bubbles) molStage.remove(b.m); bubbles.length = 0;
 }
@@ -2689,16 +2812,26 @@ function placeCamBottles() {
 function setBottles(handlers, show) {
   handlers = handlers || {};
   bottleState.acid = handlers.acid || null; bottleState.base = handlers.base || null;
+  if (bottleState.acid || bottleState.base) bottlesUsedHere = true;
   const mol = !!activeMol, present = show ?? !!(bottleState.acid || bottleState.base); bottlesShown = present;
   document.body.classList.toggle('mol-bottles', mol && present);
   for (const k of ['acid', 'base']) {
     const on = !!bottleState[k];
     // both bottles stay on the bench together; only the one you can use glows
     benchBottles[k].visible = !mol && present; camBottles[k].visible = mol && present;
-    benchBottles[k].userData.halo.visible = camBottles[k].userData.halo.visible = on;
+    // the dashed stage outline marks the bottle you can use, so the old glow stays off
+    benchBottles[k].userData.halo.visible = camBottles[k].userData.halo.visible = false;
   }
   placeCamBottles();
+  if (!bottleActs) bottleActs = ['acid', 'base'].map(k => {
+    const bottle = () => activeMol ? camBottles[k] : benchBottles[k];
+    const a = stageAct({ persist: true, pad: 10, cls: 'bottle', label: 'Add ' + k, chip: 'Not yet', locked: () => !bottleState[k], rect: () => bottle().visible && (bottleState[k] || bottlesUsedHere) ? screenRect(bottle().userData.body) : null,
+      onTap: () => { if (!bottleState[k]) return nudgeBottle(bottle(), k); const f = bottleState[k]; bottleState.acid = bottleState.base = null; f?.(); } });
+    return a;
+  });
+  for (const [i, k] of ['acid', 'base'].entries()) bottleActs[i].el.setAttribute('aria-label', 'Add ' + DRESS[dressed][k].name);
 }
+let bottleActs = null, bottlesUsedHere = false; // the "Not yet" tag only shows on screens where the bottles get used
 function bottleTap(x, y) {
   const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
   for (const k of ['acid', 'base']) {
@@ -2709,12 +2842,38 @@ function bottleTap(x, y) {
   }
   return false;
 }
+// A bottle you can't use right now wears a small "Not yet" tag. Tapping it gives the bottle a little
+// shake and a bubble that points at what to do instead: the other bottle, the question, another
+// outlined thing on the stage, or the button that carries on.
 function nudgeBottle(b, kind) {
   const r0 = b.rotation.z; tween(.5, t => { b.rotation.z = r0 + Math.sin(t * TAU * 2) * .12 * (1 - t); });
-  const el = $('#instruction'), keep = el.innerHTML, other = kind === 'acid' ? 'base' : 'acid';
-  if (!bottleState[other]) return;
-  showText(`Not that one right now. Try the ${DRESS[dressed][other].name} bottle.`);
-  setTimeout(() => { if (el.textContent.startsWith('Not that one')) showText(keep); }, 3200);
+  const other = kind === 'acid' ? 'base' : 'acid', live = el => el && !el.hidden && !el.classList.contains('off') && el.getClientRects().length;
+  const stageThing = [...stageActs].find(a => a.kind !== 'progress' && a.kind !== 'tag' && !bottleActs?.some(x => x === a) && live(a.el));
+  const choice = $('#choices .opt:not(:disabled)'), go = $('#controls .ml-control--primary:not(:disabled)');
+  let msg, target;
+  if (bottleState[other]) { msg = `Not this one. Try the ${DRESS[dressed][other].name}.`; target = bottleActs[other === 'acid' ? 0 : 1].el; }
+  else if (choice) { msg = 'First, answer the question.'; target = $('#choices'); }
+  else if (stageThing) { msg = 'First, tap the thing with the yellow outline.'; target = stageThing.el; }
+  else if (go) { msg = `Tap “${go.textContent.trim()}” to carry on.`; target = go; }
+  else msg = busy ? 'Wait a moment: watch what happens.' : 'You don’t need this bottle right now.';
+  pointFrom(screenRect(b.userData.body), msg, target);
+}
+let pointer = null;
+function pointFrom(r, msg, target) {
+  pointer?.remove(); if (!r) return;
+  const el = document.createElement('div'); el.className = 'stg-point'; el.setAttribute('role', 'status');
+  el.innerHTML = '<span></span>' + (target ? svg(ICON.arrow) : ''); el.querySelector('span').textContent = msg;
+  $('#stage-acts').append(el);
+  const x = r.x + r.w / 2, y = Math.max(70, r.y - 14);
+  el.style.left = clamp(x, 120, innerWidth - 120) + 'px'; el.style.top = y + 'px';
+  if (target) {
+    const t = target.getBoundingClientRect(), e = el.getBoundingClientRect();
+    const ang = Math.atan2(t.top + t.height / 2 - (e.top + e.height / 2), t.left + t.width / 2 - (e.left + e.width / 2));
+    el.querySelector('svg').style.transform = `rotate(${ang}rad)`;
+    target.classList.remove('point-here'); void target.offsetWidth; target.classList.add('point-here');
+    setTimeout(() => target.classList.remove('point-here'), 2400);
+  }
+  pointer = el; setTimeout(() => { if (pointer === el) { el.remove(); pointer = null; } }, 3200);
 }
 function bottleMouth(b) { return b.localToWorld(new THREE.Vector3(0, b.userData.art?.visible ? 2.5 : 2.0, 0)); }
 async function tipBottle(b, onPour, glass = mainGlass) {
@@ -2896,7 +3055,7 @@ function showPalette(on) {
       p.append(b);
     });
     const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'rainbow'; rb.textContent = 'Rainbow';
-    rb.setAttribute('aria-label', 'Send the whole rainbow'); rb.onclick = () => parade(); p.append(rb);
+    rb.setAttribute('aria-label', 'Send the whole rainbow'); rb.onclick = () => { const run = parade(); packets.onParade?.(run); }; p.append(rb);
   }
   placePalette();
 }
@@ -2968,10 +3127,10 @@ let noExtras = false;
 function cancelAll() {
   tweens.length = 0; camTo = null; busy = false; endPick(); legendOff();
   for (const [m, t] of liveTokens) m.group.remove(t); liveTokens.length = 0;
-  for (const v of Object.values(views)) { v.setHalos([]); v.override = {}; }
+  for (const v of Object.values(views)) { v.setHalos([]); v.override = {}; if (v.glow) v.glow.visible = false; }
   for (const b of [...Object.values(benchBottles), ...Object.values(camBottles)]) b.rotation.z = 0;
   benchBottles.acid.position.set(-2.35, 0, 1.1); benchBottles.base.position.set(2.35, 0, 1.1); placeCamBottles();
-  $('#zoomwipe').hidden = true; spectrumHandler = null; benchTap = null; packets.onCatch = null;
+  $('#zoomwipe').hidden = true; spectrumHandler = null; benchTap = null; packets.onCatch = null; packets.onParade = null; clearStageActs(); bottlesUsedHere = false;
   closeBwa(); clearPanel(); hideSort();
   try { showLadder(false); showPhBar(false); } catch { /* not built yet during start-up */ }
   benchCab.scale.setScalar(1); benchCab.position.set(5.6, .7, -1.6); if (typeof chunks !== 'undefined') { chunks.visible = false; showBowl(false); jgLiq.scale.y = 1; jgLiq.position.y = 1; } glassLabel.scale.set(2.6, .69, 1);
@@ -3121,17 +3280,17 @@ function startLesson() {
 // besides the step bar once the step is done, where side quests are offered.
 const STEPS = [
   { t: 'The mystery liquid', sum: 'One liquid, lots of colours. Lemon juice pushes it towards pink, baking soda pushes it back through purple to blue, and it can go back and forth again and again.' },
-  { t: 'What’s in the glass?', sum: 'A liquid that changes colour when you add an acid or a base is called a pH indicator. Red cabbage juice is one, and you can make it at home.' },
-  { t: 'Acid, base or neutral?', sum: 'Acids turn red cabbage juice pink. Bases turn it blue or green. Neutral things, like water, leave it purple.' },
-  { t: 'What acids and bases really are', sum: 'Acids give away H⁺. Bases grab H⁺ with a spare pair of electrons.' },
-  { t: 'Acids and bases reshape the indicator', sum: 'Bases pull H⁺ off the indicator molecule and acids put it back. Same atoms, but a new shape each time.' },
+  { t: 'What’s in the glass?', sum: 'Red cabbage juice is easy to make at home: chop up some red cabbage and soak it in hot water.' },
+  { t: 'Acids and bases', sum: 'Acids like lemon juice turn red cabbage juice pink. Bases like baking soda turn it blue. A liquid that changes colour with acids and bases is called a pH indicator.' },
+  { t: 'Zoom into the juice', sum: 'Red cabbage juice is full of indicator molecules. Tiny H⁺ pieces clip on and off them: acids add H⁺ and bases pull it off, and the colour changes each time.' },
+  { t: 'How acids give and bases grab H⁺', sum: 'Acids give away H⁺. Bases grab H⁺ with a spare pair of electrons.' },
   { t: 'New shape, new colour', sum: 'Each shape soaks up a different colour of light. The pink shape soaks up green and the blue shape soaks up orange, so we see a different colour.' },
   { t: 'Phenolphthalein: clear to pink', early: true, sum: 'In base, phenolphthalein’s roadblock goes flat, its highways join into one, and it turns pink.' },
   { t: 'The pH scale', sum: 'The pH scale says how acidic or basic something is. Low numbers are acids, 7 is neither, and high numbers are bases. Each step means 10 times more or less H⁺.' },
-  { t: 'Try it at home' }
+  { t: 'Try it at home', sum: 'Acids turn red cabbage juice pink. Bases turn it blue or green. Neutral things, like water, leave it purple. Make some juice and test things in your kitchen!' }
 ];
 const QUESTS = {
-  bonds: { from: 4, t: 'Molecules and bonds', ask: 'How do atoms join up to make molecules?', sum: 'Atoms join by sharing pairs of electrons. Spare pairs are what grab H⁺.' },
+  bonds: { from: 5, t: 'Molecules and bonds', ask: 'How do atoms join up to make molecules?', sum: 'Atoms join by sharing pairs of electrons. Spare pairs are what grab H⁺.' },
   reactions: { from: 5, t: 'Other acid and base reactions', ask: 'What else happens when acids meet bases? Fizz, and more.', sum: 'Acids and bases react in other ways too, like the fizz when baking soda meets an acid.' },
   colour: { from: 6, t: 'How things get their colour', ask: 'Why are carrots orange, leaves green and white things white?', sum: 'Things look coloured because of the light they soak up. What’s left over is the colour you see.' },
   highway: { from: 7, t: 'Why a longer highway', ask: 'Why does a longer highway soak up redder light?', sum: 'A longer highway is like a longer guitar string: a smaller energy jump, so it soaks up redder light.' },
@@ -3143,13 +3302,14 @@ function buildStory() {
   const S = (n, fn, more = []) => { STEPS[n - 1].fn = fn; for (const f of [fn, ...more]) SCREEN.set(f, { step: n }); };
   const Q = (id, fn, more = []) => { QUESTS[id].fn = fn; for (const f of [fn, ...more]) SCREEN.set(f, { quest: id }); };
   S(1, s1a);
-  S(2, s2a); S(3, s4a);
-  S(4, s5a, [s5b, s5c, s5d, s5e]);
-  S(5, s6a, [s6b, s6c, s6d]);
+  S(2, s2a); S(3, s3a);
+  S(4, z4a, [z4b, z4c, z4d]);
+  S(5, s5a, [s5b, s5c, s5d, s5e]);
   S(6, s7a, [s7b, s7c]);
   // step 7 still runs the earlier version's screens until it is ported
   S(7, l4a, [l4b, l4c, l4d, l4s1, l4s1b, l4s2, l4s3, l4all, l4done]);
   S(8, s9a, [s9b, s9c, s9d, s9e]);
+  S(9, s4a);
   Q('bonds', sq1, [sq2, sq3, sq4, sqEnd, l2i, l2j, l2j2, l2j3]);
   Q('reactions', l2k, [l2l]);
   Q('colour', l3b, [l3b2, l3c, l3d, l3e, l3f, l3g, gq]);
@@ -3157,7 +3317,7 @@ function buildStory() {
   Q('more', l4m1, [l4m2, l4m3, cab0]);
   STEPS.forEach((s, i) => { if (!s.fn) { s.fn = soon(i + 1); SCREEN.set(s.fn, { step: i + 1 }); } });
   // end cards: step 1 has its own (it answers the child's prediction); built-later steps end on their placeholder
-  STEPS.forEach((s, i) => { const n = i + 1; s.end = ({ 1: s1e, 2: s2b, 3: s4b, 4: s5f, 5: s6e, 6: s7d, 8: s9f })[n] || (s.fn.isSoon ? s.fn : stepEnd(n)); SCREEN.set(s.end, { step: n, end: true }); });
+  STEPS.forEach((s, i) => { const n = i + 1; s.end = ({ 1: s1e, 2: s2b, 3: s3e, 4: z4e, 5: s5f, 6: s7d, 8: s9f, 9: s4b })[n] || (s.fn.isSoon ? s.fn : stepEnd(n)); SCREEN.set(s.end, { step: n, end: true }); });
   for (const [id, q] of Object.entries(QUESTS)) { q.end = questEnd(id); SCREEN.set(q.end, { quest: id, end: true }); }
   SCREEN.set(welcomeBack, { step: 0 });
 }
@@ -3172,7 +3332,7 @@ function boundary(fn) {
   return fn;
 }
 // remembered between visits so a child can carry on another day (storage may be unavailable)
-const SAVE_KEY = 'indicator-story-v3'; // v3: nine steps
+const SAVE_KEY = 'indicator-story-v5'; // v5: steps 3 and 4 new, the sort moved to step 9
 const saved = (() => {
   try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); return { visited: o.visited || [], done: o.done || [], quests: o.quests || [], questsDone: o.questsDone || [], last: o.last || 0 }; }
   catch { return { visited: [], done: [], quests: [], questsDone: [], last: 0 }; }
@@ -3242,11 +3402,12 @@ function endCard(n, { lead, bwa } = {}) {
   extras((bwa ? [].concat(bwa).map(bwaButton).join('') : '') + qs.map(([id, q]) => offer(id, q.ask)).join(''));
   controls(n < STEPS.length ? [act(`On to step ${n + 1}`, 'arrow', () => jumpTo(n + 1))] : [act('Back to the start', 'replay', () => showCover())]);
 }
+const END_BWA = { 7: 'twoH' };
 const END_SCENE = {
   7: () => ({ view: 'mol', mol: views.phenol, form: 'base', highways: true, inset: true, glass: LIQUID.pink })
 };
 function stepEnd(n) {
-  return async function () { stage((END_SCENE[n] || (() => ({ view: 'bench', glass: CABC.purple })))()); endCard(n); };
+  return async function () { stage((END_SCENE[n] || (() => ({ view: 'bench', glass: CABC.purple })))()); endCard(n, { bwa: END_BWA[n] }); };
 }
 function questEnd(id) {
   const q = QUESTS[id];
@@ -3263,6 +3424,7 @@ function extras(html) { $('#extra').innerHTML = html; }
 const offer = (id, prompt) => { const done = saved.questsDone.includes(id); return `<div class="offer"><div class="ic">${FLASK}</div><span class="k">Side quest · ${done ? 'done ✓' : 'optional'}</span><b>${prompt}</b>
   <button type="button" class="ml-control ml-control--quest go-quest" data-quest="${id}">${FLASK}<span class="ml-button-label">${done ? 'Go again' : 'Go to the virtual lab'}</span></button></div>`; };
 const BWA = {
+  twoH: { q: 'Why could only two pieces come off the red cabbage molecule?', a: 'Those two oxygens sit at the ends of the molecule’s electron highway. When their H⁺ leaves, the electrons left behind can spread along the whole highway, so letting go is easy. The other O–H groups are joined where the electrons can’t spread as far, so their H⁺ holds on tighter.' },
   look: { q: 'Can you tell pH just by looking at any coloured liquid?', a: 'Nope! Liquids are red, blue or yellow for lots of reasons, like food colouring or fruit juice. An indicator is special because its colour changes when you add an acid or a base.' },
   hplus: { q: 'Why do molecules sometimes give up H⁺ and sometimes give up electrons?', a: 'Giving up H⁺ means passing a proton along. That’s what acids, bases and pH are about. Giving up or sharing electrons is about bonding: how atoms link together or carry charge. Which one a molecule does depends on what it holds loosely.' },
   gas: { q: 'Why are most gases colourless, and when are they not?', a: 'Nitrogen, oxygen and carbon dioxide don’t absorb any visible light, so light goes straight through. A few gases do: nitrogen dioxide is brownish red and chlorine is greenish yellow.' },
@@ -3399,8 +3561,7 @@ async function s1a() {
   const arm = () => {
     setBottles({ acid: () => add(-1), base: () => add(1) });
     const both = [...s1.seen].some(i => i < 3) && [...s1.seen].some(i => i > 3);
-    controls([{ label: 'Add lemon juice', icon: 'acid', onClick: () => add(-1) }, { label: 'Add baking soda', icon: 'base', onClick: () => add(1) },
-      ...(both && s1.p ? [act('I’ve seen enough', 'check', () => go(s1e))] : [])]);
+    controls(both && s1.p ? [act('I’ve seen enough', 'check', () => go(s1e))] : []);
   };
   const add = async d => {
     if (busy || s1.asking) return;
@@ -3454,7 +3615,7 @@ if (bowlArt) bowlArt.visible = false;
 { const art = artCutout('lamp', 1.5, lamp); if (art) { art.position.set(.1, 0, .2); lamp.children.forEach(m => { if (m !== art) m.visible = false; }); } }
 // shelf artwork: any supplied picture replaces the drawn shelf bottles
 {
-  const shelf = [['beaker', 1.55, -4.7], ['flask', 1.85, -2.6], ['tubes', 1.55, -.3]].map(([look, h, x]) => { const m = artCutout(look, h, bench); if (m) m.position.set(x, 3.71, -3.25); return m; });
+  const shelf = [['beaker', 1.55, -4.7], ['flask', 1.85, -2.6], ['tubes', 1.55, -.3]].map(([look, h, x]) => { const m = artCutout(look, h, shelfGroup); if (m) m.position.set(x + 5.5, 0, .05); return m; });
   if (shelf.some(Boolean)) shelfProps.forEach(m => { m.visible = false; });
 }
 function showBowl(on, k = 1) {
@@ -3483,39 +3644,72 @@ async function s2a() {
     chunks.visible = true; placeChunks(0);
     await tween(.9, t => placeChunks(ease(t)));
     busy = false; say('Chop, chop! Now pour in some hot water.');
-    controls([act('Pour in hot water', 'acid', water)]);
+    tapOnce({ kind: 'button', label: 'Pour in hot water', icon: 'acid', rect: () => above(screenRect(jg.g)), onTap: water });
   };
   const water = async () => {
     if (busy) return; busy = true; controls([]);
     jg.set(LIQUID.clear); const liq = jgLiq;
     if (liq) { await tween(.8, t => { liq.scale.y = .05 + .95 * ease(t); liq.position.y = .1 + .9 * ease(t); }); }
-    busy = false; say('Now let it soak for a while.');
-    controls([act('Let it soak', 'replay', soak)]);
+    busy = false; soak();
   };
   const soak = async () => {
-    if (busy) return; busy = true; controls([]); say('The colour is coming out of the cabbage…');
-    await fadeGlass(CABC.purple, 2.6, jg); busy = false;
+    busy = true; say('Now it soaks for a while. The colour is coming out of the cabbage…');
+    const bar = stageAct({ kind: 'progress', label: 'Soaking…', rect: () => below(screenRect(jg.g)) });
+    await Promise.all([fadeGlass(CABC.purple, 3.2, jg), tween(3.2, k => bar.set(k))]); bar.remove(); busy = false;
     say('Purple! Does this colour look familiar?');
     controls([act('What is the mystery liquid?', 'question', reveal)]);
   };
   const reveal = async () => {
-    busy = true; controls([]);
+    busy = true; controls([]); say('Here’s the mystery liquid from step 1…');
+    const mg = glasses[1], x0 = jg.g.position.x, b0 = benchCab.position.x; mg.set(CABC.purple); mg.g.position.x = -7; mg.g.visible = true;
+    await tween(1, t => { const k = ease(t); mg.g.position.x = lerp(-7, REVEAL_X.mystery, k); jg.g.position.x = lerp(x0, REVEAL_X.juice, k);
+      benchCab.position.x = lerp(b0, REVEAL_X.bowl, k); if (bowlArt) bowlArt.position.x = benchCab.position.x; placeChunks(1); });
+    mysteryLabel();
     setSolution('Red cabbage juice');
     await tween(.5, t => { const k = ease(t); glassLabel.scale.set(2.6 * k, .69 * k, 1); });
     busy = false; go(s2b);
   };
-  benchTap = (x, y) => { if (steps.chop) return; const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera); if (ray.intersectObject(benchCab, true).length) chop(); };
-  controls([act('Chop the cabbage', 'leaf', chop)]);
+  tapOnce({ label: 'Chop the red cabbage', chip: 'Chop', icon: 'leaf', rect: () => screenRect(benchCab), onTap: chop });
 }
+// where the two glasses stand once the mystery liquid joins the juice you made
+const REVEAL_X = { mystery: -1.95, juice: .45, bowl: 2.95 };
+const mysteryLabel = () => stageAct({ kind: 'tag', label: 'Mystery liquid', rect: () => below(screenRect(glasses[1].g), 20) });
 async function s2b() {
   const st = stage({ view: 'bench', glass: CABC.purple, dress: 'kitchen', showBottles: false, solution: 'Red cabbage juice', cabbage: true });
-  jg.g.position.x = -.9; benchCab.position.set(2.6, .7, -.4); benchCab.scale.setScalar(.55); chunks.visible = true; placeChunks(1);
+  jg.g.position.x = REVEAL_X.juice; benchCab.position.set(REVEAL_X.bowl, .7, -.4); benchCab.scale.setScalar(.55); chunks.visible = true; placeChunks(1);
   if (bowlArt) { benchCab.visible = false; showBowl(true); }
   await st;
-  endCard(2, { lead: 'It’s the same purple as the mystery liquid, because the mystery liquid was red cabbage juice all along! Lemon juice is an acid and baking soda is a base.', bwa: 'look' });
+  const mg = glasses[1]; mg.set(CABC.purple); mg.g.position.x = REVEAL_X.mystery; mg.g.visible = true; mysteryLabel();
+  endCard(2, { lead: 'Same purple! The mystery liquid was red cabbage juice all along.' });
 }
 
-// ═════ Step 4: acid, base or not sure? ═════
+// ═════ Step 3: acids and bases ═════
+// Give the two bottles from step 1 their names: lemon juice is an acid, baking soda is a base.
+const nameTag = (kind, text) => stageAct({ kind: 'tag', label: text, rect: () => above(screenRect(benchBottles[kind].userData.body), 26) });
+async function s3a() {
+  await stage({ view: 'bench', glass: CABC.purple, dress: 'kitchen', showBottles: true, solution: 'Red cabbage juice' });
+  say('Remember step 1? Lemon juice turned the juice pink and baking soda turned it blue. Scientists have names for these two. Tap the lemon juice.');
+  const base = async () => {
+    say('Baking soda pushes it back…');
+    await addToGlass('base', CABC.blue); nameTag('base', 'Base');
+    say('Baking soda is a <b>base</b>. Bases turn red cabbage juice blue.');
+    controls([next('Next', s3e)]);
+  };
+  const acid = async () => {
+    say('A few drops of lemon juice…');
+    await addToGlass('acid', CABC.pink); nameTag('acid', 'Acid');
+    say('Lemon juice is an <b>acid</b>. Acids turn red cabbage juice pink. Now tap the baking soda.');
+    setBottles({ base }, true);
+  };
+  setBottles({ acid }, true);
+}
+async function s3e() {
+  await stage({ view: 'bench', glass: CABC.blue, dress: 'kitchen', showBottles: true, solution: 'Red cabbage juice' });
+  nameTag('acid', 'Acid'); nameTag('base', 'Base');
+  endCard(3, { lead: 'Now both bottles have names!', bwa: 'look' });
+}
+
+// ═════ Step 9: try it at home (sorting kitchen things) ═════
 // Predict first by sorting, then test every item with red cabbage juice.
 const I4 = (body) => `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="#040b16" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
 const SORT_ITEMS = [
@@ -3551,7 +3745,8 @@ async function s4a() {
   say('Lemon juice is an acid and baking soda is a base. What about these? Sort them into acid, neutral or base.');
   sub('Drag a card into a box, or tap a card and then a box. Not sure? Just leave it where it is.');
   showSort(`<div class="tray" data-bin="tray" aria-label="Cards to sort">${shuffle(SORT_ITEMS).map(it => cardHTML(it)).join('')}</div>
-    <div class="bins">${BINS.map(b => `<section class="bin" data-bin="${b.id}"><button type="button" class="binh" data-bin="${b.id}">${b.label}</button><div class="binlist"></div></section>`).join('')}</div>`);
+    <div class="bins">${BINS.map(b => `<section class="bin" data-bin="${b.id}"><button type="button" class="binh" data-bin="${b.id}">${b.label}</button><div class="binlist"></div></section>`).join('')}</div>
+    <button type="button" class="stg stg-button sort-go" hidden>${svg(ICON.flask)}<span>Test them with red cabbage juice</span></button>`);
   const root = $('#sort'); let sel = null, drag = null;
   const select = c => { sel = sel === c ? null : c; root.querySelectorAll('.sc').forEach(x => x.setAttribute('aria-pressed', String(x === sel))); root.classList.toggle('picking', !!sel); };
   const placeIn = (c, bin) => {
@@ -3559,11 +3754,12 @@ async function s4a() {
     zone.append(c); if (bin === 'tray') delete s4.place[c.dataset.item]; else s4.place[c.dataset.item] = bin;
     select(null); c.focus({ preventScroll: true });
     const left = root.querySelectorAll('.tray .sc').length, placed = SORT_ITEMS.length - left;
-    controls(placed ? [act('Test them with red cabbage juice', 'flask', () => go(s4b))] : []);
+    root.querySelector('.sort-go').hidden = !placed;
     if (!left) { say('All sorted! Now let’s test them.'); sub('You can still move a card if you change your mind.'); }
     else if (placed === 1) sub('Sort as many as you like, then test them. Any left at the top count as “not sure”.');
   };
   root.addEventListener('click', e => {
+    if (e.target.closest('.sort-go')) return go(s4b);
     if (drag?.moved) return;
     const c = e.target.closest('.sc'); if (c) return select(c);
     const b = e.target.closest('[data-bin]'); if (b && sel) placeIn(sel, b.dataset.bin);
@@ -3601,22 +3797,22 @@ async function s4b() {
     return `<div class="sc tested ${ok ? 'ok' : said ? 'off' : ''}" style="--d:${(k++) * .18}s">${it.ic}<span>${it.name}<em>${mark}</em></span><i class="mini" style="--c:${it.hex}" aria-hidden="true"></i></div>`;
   }).join('')}</div></section>`).join('')}</div>`);
   const lead = !sure.length ? 'Now you know! The cabbage juice sorted them for us.' : right === sure.length ? `All ${right} you were sure about were right!` : `You got ${right} of the ${sure.length} you were sure about.`;
-  endCard(3, { lead: lead + ' Water and salt water are neutral: the cabbage juice stays purple.' });
+  endCard(9, { lead: lead + ' Water and salt water are neutral: the cabbage juice stays purple.' });
 }
 
-// ═════ Step 5: what acids and bases really are ═════
+// ═════ Step 5: how acids give and bases grab H⁺ ═════
 // Zoom into a simple acid in water. Predict (by tapping) where its H⁺ will land, then see a base grab one.
 const s5 = { tap: null };
 const HCL_SOLN = 'Hydrochloric acid';
 const hclStage = (form, extra = {}) => stage({ view: 'mol', mol: views.hcl, form, pairs: true, inset: true, glass: LIQUID.clear, solution: HCL_SOLN, ...extra });
 async function s5a() {
   stage({ view: 'bench', glass: LIQUID.clear, showBottles: false, solution: HCL_SOLN });
-  say('Lemon juice is an acid. But what does an acid actually do? Lemon’s acid is a big molecule, so let’s zoom into a simpler acid mixed with water, about ten million times.');
-  controls([act('Zoom in', 'zoom', async () => {
+  say('Acids give away H⁺ and bases grab it. But how? Lemon’s acid is a big molecule, so let’s zoom into a simpler acid mixed with water. Tap the glass to zoom in.');
+  tapOnce({ label: 'Zoom into the glass', chip: 'Zoom in', icon: 'zoom', rect: () => screenRect(mainGlass.g), onTap: async () => {
     controls([]); say('Zooming in…');
     resetMol(views.hcl, 'apart'); await zoomDive(views.hcl, { pairs: true });
     go(s5b);
-  })]);
+  } });
 }
 async function s5b() {
   await hclStage('apart');
@@ -3671,71 +3867,164 @@ async function s5e() {
 }
 async function s5f() {
   await stage({ view: 'mol', mol: views.amm, form: 'separated', pairs: true, inset: true, glass: LIQUID.clear, solution: 'Acid and base in water' });
-  endCard(4, { lead: 'Caught! Ammonia grabbed the H⁺ with its spare pair and became ammonium.', bwa: ['water', 'hplus'] });
+  endCard(5, { lead: 'Caught! Ammonia grabbed the H⁺ with its spare pair and became ammonium.', bwa: ['water', 'hplus'] });
 }
 
-// ═════ Step 6: acids and bases reshape the indicator ═════
-// Zoom into the red cabbage juice. Only the forms the child has already seen: pink, purple on the way, blue.
-const s6 = { tap: null };
+// ═════ Step 4: zoom into the juice ═════
+// Beat 1: the purple juice is packed with molecules. Beat 2: one indicator molecule has two clip-on
+// pieces; the child drags them off and on and watches the colour change. Beat 3: the pieces are H⁺,
+// lemon juice brings more of them and baking soda pulls them off.
 const OH_H = ['H3o', 'H5o', 'H7o', 'H3p', 'H4p'], CH_H = ['H4', 'H6', 'H8', 'HB1', 'HB4', 'HB5'];
 const cabMol = (form, glass, extra = {}) => stage({ view: 'mol', mol: views.cyan, form, inset: true, glass, dress: 'kitchen', solution: 'Red cabbage juice', ...extra });
-async function s6a() {
-  stage({ view: 'bench', glass: CABC.pink, dress: 'kitchen', showBottles: true, solution: 'Red cabbage juice' });
-  say('Lemon juice turns red cabbage juice pink and baking soda turns it blue. Something inside the juice must be changing. Let’s zoom in.');
-  controls([act('Zoom in', 'zoom', async () => {
-    controls([]); say('Zooming in…');
-    resetMol(views.cyan, 'red'); await zoomDive(views.cyan, { highways: false });
-    go(s6b);
-  })]);
+const CAB_HEX = { red: CABC.pink, purple: CABC.purple, blue: CABC.blue };
+
+// a soft glow behind the molecule, tinted the colour of the juice
+// (reuses glowTex, the soft round glow made for the glasses)
+function molGlow(v, hex, dur = 1) {
+  if (!v.glow) { v.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, opacity: .4 })); v.glow.scale.setScalar(15); v.glow.position.z = -2; v.glow.renderOrder = -1; v.group.add(v.glow); }
+  const c0 = v.glow.visible ? v.glow.material.color.clone() : new THREE.Color(hex), c1 = new THREE.Color(hex); v.glow.visible = true;
+  return tween(dur, t => v.glow.material.color.copy(c0).lerp(c1, ease(t)));
 }
-async function s6b() {
-  const v = views.cyan; await cabMol('red', CABC.pink);
-  predictTag('Predict first');
-  say('This is the molecule that gives red cabbage juice its colour. Baking soda is a base, so it grabs H<sup>+</sup>. Which hydrogen do you think it will take? Tap one.');
-  startPick([...OH_H, ...CH_H], id => {
-    endPick(); s6.tap = id; v.setHalos([id], '#ffd84a'); predictTag('Your guess is in');
-    go(s6c);
-  }, 'Molecule model. Use arrow keys to move between hydrogens and Enter to choose one.');
+
+// Beat 1: a crowd of molecules, drawn flat: purple indicator molecules among lots of water
+const crowd = { on: false, items: [], t: 0 };
+const cc = $('#crowd'), cg = cc.getContext('2d');
+function showCrowd(on) {
+  crowd.on = on; cc.hidden = !on; if (!on) return;
+  const vr = visRect(), W = innerWidth, H = innerHeight, rnd = (a, b) => a + Math.random() * (b - a);
+  crowd.items = [];
+  for (let i = 0; i < 260; i++) crowd.items.push({ k: 'w', x: rnd(0, W), y: rnd(0, H), a: rnd(0, TAU), s: rnd(.7, 1.1), sp: rnd(.2, .6), ph: rnd(0, TAU) });
+  for (let i = 0; i < 46; i++) crowd.items.push({ k: 'm', x: rnd(0, W), y: rnd(0, H), a: rnd(0, TAU), s: rnd(.7, 1.05), sp: rnd(.1, .3), ph: rnd(0, TAU) });
+  // the one we'll zoom into sits in the middle of the scene, a little bigger
+  crowd.focus = { k: 'm', x: vr.x + vr.w * .5, y: vr.y + vr.h * .52, a: -.3, s: 1.7, sp: .05, ph: 0, focus: true };
+  crowd.items.push(crowd.focus);
 }
-async function s6c() {
+function drawCrowd(dt) {
+  const dpr = Math.min(devicePixelRatio, 2), W = innerWidth, H = innerHeight;
+  if (cc.width !== W * dpr) { cc.width = W * dpr; cc.height = H * dpr; }
+  cg.setTransform(dpr, 0, 0, dpr, 0, 0); crowd.t += dt;
+  const bg = cg.createRadialGradient(W * .4, H * .5, 40, W * .4, H * .5, W * .8); bg.addColorStop(0, '#2a1f4a'); bg.addColorStop(1, '#120c24');
+  cg.fillStyle = bg; cg.fillRect(0, 0, W, H);
+  const hex = (x, y, r) => { cg.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; cg.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); } cg.closePath(); };
+  for (const it of crowd.items) {
+    if (!it.focus) { it.x += Math.cos(it.ph + crowd.t * .3) * it.sp * 8 * dt; it.y += Math.sin(it.ph * 1.3 + crowd.t * .25) * it.sp * 8 * dt; it.a += it.sp * dt * .4; }
+    cg.save(); cg.translate(it.x, it.y); cg.rotate(it.a + (it.focus ? Math.sin(crowd.t * .8) * .08 : 0)); cg.scale(it.s, it.s);
+    if (it.k === 'w') { // water: one red oxygen, two white hydrogens
+      cg.fillStyle = '#fdfcfa'; for (const sx of [-5, 5]) { cg.beginPath(); cg.arc(sx, 4, 2.6, 0, TAU); cg.fill(); }
+      cg.fillStyle = '#e0322b'; cg.beginPath(); cg.arc(0, 0, 4, 0, TAU); cg.fill();
+    } else { // an indicator molecule: two joined rings and one more, purple
+      cg.fillStyle = it.focus ? '#9a5fd6' : '#7a3fa0'; cg.strokeStyle = '#e6d4ff'; cg.lineWidth = 1.6;
+      const r = 7; for (const [x, y] of [[-r * 1.73, 0], [0, 0], [r * 1.73 * .5 + r * .9, -r * 1.5 - 2]]) { hex(x, y, r); cg.fill(); cg.stroke(); }
+    }
+    cg.restore();
+  }
+}
+// the zoom from the glass into the crowd, and from the crowd onto one molecule
+async function wipeTo(sx, sy, scale, show) {
+  const wipe = $('#zoomwipe'), tag = $('#scaletag'); tag.textContent = scale; wipe.hidden = false;
+  await tween(.8, t => { wipe.style.clipPath = `circle(${ease(t) * 150}% at ${sx}px ${sy}px)`; tag.style.opacity = clamp(t * 2 - .4, 0, 1); });
+  await show(); await sleep(.3);
+  await tween(.6, t => { wipe.style.opacity = 1 - t; tag.style.opacity = 1 - t; });
+  wipe.hidden = true; wipe.style.opacity = 1; tag.textContent = '× 10 000 000';
+}
+async function z4a() {
+  await stage({ view: 'bench', glass: CABC.purple, dress: 'kitchen', showBottles: false, solution: 'Red cabbage juice' });
+  say('Lemon juice and baking soda change the colour of red cabbage juice. But what is the juice made of? Tap the glass to zoom in.');
+  tapOnce({ label: 'Zoom into the glass', chip: 'Zoom in', icon: 'zoom', rect: () => screenRect(mainGlass.g), onTap: async () => {
+    busy = true; say('Zooming in…'); const g = mainGlass.g.position;
+    await setCamera(portraitFit([g.x, 1.2, 3.2], [g.x, 1.0, 0]), [g.x, 1.0, 0], .8);
+    const [sx, sy] = project(new THREE.Vector3(g.x, 1.0, 0));
+    await wipeTo(sx, sy, '× 1 000 000', async () => showCrowd(true));
+    busy = false; go(z4b);
+  } });
+}
+async function z4b() {
+  const st = stage({ view: 'bench', glass: CABC.purple, dress: 'kitchen', showBottles: false, solution: '' }); showCrowd(true); await st;
+  say('The juice is packed with zillions of tiny pieces called <b>molecules</b>. Most of them are water. The purple ones are <b>indicator molecules</b>: they give red cabbage juice its colour.');
+  sub('Tap the big purple one to look closer.');
+  tapOnce({ label: 'Zoom into one indicator molecule', chip: 'Zoom in', icon: 'zoom', pad: 10, rect: () => { const f = crowd.focus, r = 30 * f.s; return { x: f.x - r, y: f.y - r, w: r * 2, h: r * 2 }; }, onTap: async () => {
+    busy = true; sub('');
+    await wipeTo(crowd.focus.x, crowd.focus.y, '× 10 000 000', async () => { showCrowd(false); resetMol(views.cyan, 'purple'); await molView(views.cyan, { highways: false }); });
+    busy = false; go(z4c);
+  } });
+}
+// Beat 2: two clip-on pieces. Which one can move depends on which is on (each pattern is a real form):
+// both on = red (pink juice), only the right-hand one on = purple, both off = blue.
+const PIECE_OF = { H7o: 'O7', H4p: 'O4p' };
+const cabFormOf = on => on.H7o ? 'red' : on.H4p ? 'purple' : 'blue';
+const canMove = (id, on) => id === 'H7o' ? on.H4p : !on.H7o;
+function screenToLocal(v, x, y, near) {
+  const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).negate(), v.group.localToWorld(near.clone()));
+  const p = new THREE.Vector3(); return ray.ray.intersectPlane(plane, p) ? v.group.worldToLocal(p) : null;
+}
+async function z4c() {
+  const v = views.cyan; await cabMol('purple', CABC.purple);
+  v.idle = false; v.tRotX = v.tRotY = 0; molGlow(v, CABC.purple, .01);
+  const sock = id => new THREE.Vector3(...v.def.forms.red.pos[id]);
+  const looseAt = id => { const o = new THREE.Vector3(...v.def.forms.red.pos[PIECE_OF[id]]); return sock(id).add(sock(id).sub(o).normalize().multiplyScalar(1.6)); };
+  const on = { H7o: false, H4p: true }, seen = new Set(['purple']);
+  v.hiddenAtoms.delete('H7o'); v.override.H7o = looseAt('H7o').toArray();
+  say('Here’s one indicator molecule up close. See the two glowing pieces? They clip on and off. Drag one and watch the colour!');
+  const SAY = { red: 'Pink! With both pieces clipped on, the molecule turns the juice pink.', purple: 'Purple: one piece on, one piece off.', blue: 'Blue! With both pieces pulled off, the juice turns blue.' };
+  const settle = async id => {
+    busy = true; const form = cabFormOf(on); seen.add(form);
+    const from = new THREE.Vector3(...v.override[id]), to = on[id] ? sock(id) : null;
+    await Promise.all([v.morph(form, 1.2), fadeGlass(CAB_HEX[form], 1), molGlow(v, CAB_HEX[form], 1), to ? tween(.35, t => { v.override[id] = from.clone().lerp(to, ease(t)).toArray(); }) : null]);
+    if (on[id]) delete v.override[id];
+    busy = false;
+    if (seen.size === 3) { say('The colour changes whenever a piece clips on or comes off!'); sub('Only these two pieces can come off. We’ll find out why later.'); controls([next('Next', z4d)]); }
+    else say(SAY[form]);
+  };
+  // a dashed ring on each piece you can move now, and a fainter one on the empty socket it fits
+  for (const id of Object.keys(PIECE_OF)) {
+    const ring = stageAct({ label: 'Drag this piece', cls: 'round grab', pad: 4, rect: () => canMove(id, on) && !busy ? atomsRect([id], 22) : null, onTap: () => {} });
+    stageAct({ label: 'Empty socket', cls: 'round socket', pad: 2, rect: () => {
+      if (on[id] || !canMove(id, on)) return null; const [x, y] = project(v.group.localToWorld(sock(id))); return { x: x - 18, y: y - 18, w: 36, h: 36 };
+    }, onTap: () => {} });
+    let drag = false;
+    ring.el.addEventListener('pointerdown', e => {
+      if (busy || !canMove(id, on)) return; drag = true; ring.el.setPointerCapture(e.pointerId);
+      if (on[id]) v.override[id] = sock(id).toArray(); // unclip: it now follows your finger
+    });
+    ring.el.addEventListener('pointermove', e => { if (!drag) return; const p = screenToLocal(v, e.clientX, e.clientY, new THREE.Vector3(...v.override[id])); if (p) v.override[id] = p.toArray(); });
+    const drop = () => {
+      if (!drag) return; drag = false;
+      const p = new THREE.Vector3(...v.override[id]), d = p.distanceTo(sock(id));
+      if (on[id] && d > 1.1) { on[id] = false; if (d > 3.2) v.override[id] = sock(id).add(p.sub(sock(id)).setLength(3.2)).toArray(); settle(id); }
+      else if (on[id]) { const from = p.clone(); tween(.25, t => { v.override[id] = from.clone().lerp(sock(id), ease(t)).toArray(); }).then(() => { delete v.override[id]; }); }
+      else if (d < 1.2) { on[id] = true; settle(id); }
+      else if (d > 3.2) v.override[id] = sock(id).add(p.sub(sock(id)).setLength(3.2)).toArray();
+    };
+    ring.el.addEventListener('pointerup', drop); ring.el.addEventListener('pointercancel', drop);
+  }
+  // the other hydrogens don't come off
+  startPick([...OH_H, ...CH_H].filter(id => !PIECE_OF[id]), () => say('That one’s held on tight. Try one of the glowing pieces.'),
+    'Molecule model. The two glowing pieces can be dragged on and off.');
+}
+// Beat 3: the pieces are H⁺; an acid brings them, a base takes them away
+async function z4d() {
   const v = views.cyan;
-  const pour = async () => {
-    setBottles({}, true); controls([]); v.setHalos([]);
-    say('The baking soda pulls off an H<sup>+</sup>…');
-    await takeH(v, ['H7o']); busy = true;
-    say('…and the bonds shift to match. A new shape: purple!');
-    await Promise.all([v.morph('purple', 1.8), fadeGlass(CABC.purple, 1.2)]);
-    await sleep(.8);
-    say('Then a second H<sup>+</sup> goes…');
-    await takeH(v, ['H4p']); busy = true;
-    await Promise.all([v.morph('blue', 1.8), fadeGlass(CABC.blue, 1.2)]);
-    busy = false; go(s6d);
+  await cabMol('purple', CABC.purple, { halos: ['H4p'] }); molGlow(v, CABC.purple, .01);
+  say('That tiny clip-on piece has a name: it’s a <b>hydrogen ion</b>, written H<sup>+</sup>. It’s a hydrogen atom without its electron: just a tiny proton, looking for somewhere to dock.');
+  sub('Lemon juice is an acid: it’s full of H<sup>+</sup> that pop off into the water. Tap the lemon juice.');
+  const soda = async () => {
+    sub(''); v.setHalos([]); say('Baking soda pulls the H<sup>+</sup> off…');
+    await takeH(v, ['H7o']); busy = true; await Promise.all([v.morph('purple', 1.4), fadeGlass(CABC.purple, 1), molGlow(v, CABC.purple, 1)]);
+    await takeH(v, ['H4p']); busy = true; await Promise.all([v.morph('blue', 1.4), fadeGlass(CABC.blue, 1), molGlow(v, CABC.blue, 1)]);
+    busy = false; say('Both H<sup>+</sup> pulled off, and the juice is blue.'); controls([next('Next', z4e)]);
   };
-  await cabMol('red', CABC.pink, { bottles: { base: pour } });
-  if (s6.tap) v.setHalos([s6.tap], '#ffd84a');
-  say('Let’s see. Tap the baking soda bottle.');
-  controls([act('Add baking soda water', 'base', pour)]);
-}
-async function s6d() {
-  const v = views.cyan, oh = OH_H.includes(s6.tap), took = s6.tap === 'H7o' || s6.tap === 'H4p';
-  const pour = async () => {
-    setBottles({}, true); controls([]); sub(''); v.setHalos([]);
-    say('The lemon juice brings the H<sup>+</sup> back…');
-    await giveH(v, ['H4p', 'H7o'], 'red'); busy = true;
-    await Promise.all([v.morph('red', 2.2), sleep(.6).then(() => fadeGlass(CABC.pink, 1.4))]);
-    busy = false; go(s6e);
+  const lemon = async () => {
+    sub(''); v.setHalos([]); say('The H<sup>+</sup> from the lemon juice find an empty socket and clip on…');
+    await giveH(v, ['H7o'], 'red'); busy = true; await Promise.all([v.morph('red', 1.4), fadeGlass(CABC.pink, 1), molGlow(v, CABC.pink, 1)]);
+    busy = false; say('Pink! The acid brought H<sup>+</sup>, and it clipped on.');
+    sub('Baking soda is a base: its OH<sup>−</sup> pieces pull H<sup>+</sup> away, like little magnets. Tap the baking soda.'); setBottles({ base: soda }, true);
   };
-  await cabMol('blue', CABC.blue, { bottles: { acid: pour } });
-  v.setHalos(['O7', 'O4p'], '#7dff9b');
-  say(took ? 'You picked one of the two it took! Both came off oxygens, the red atoms.'
-    : oh ? 'Good thinking: you picked a hydrogen on an oxygen, the kind a base can take. It took the two on the circled oxygens.'
-      : 'It took two hydrogens from oxygens, the circled red atoms. Hydrogens on carbon hold on much more tightly.');
-  sub('Same atoms, but a new shape, and a new colour. Can lemon juice turn it back? Tap the lemon juice.');
-  controls([act('Add lemon juice', 'acid', pour)]);
+  setBottles({ acid: lemon }, true);
 }
-async function s6e() {
-  await cabMol('red', CABC.pink, { showBottles: true });
-  endCard(5, { lead: 'Back to pink! The lemon juice gave the H⁺ back, and the molecule snapped back to its first shape.' });
+async function z4e() {
+  await cabMol('blue', CABC.blue, { showBottles: true }); molGlow(views.cyan, CABC.blue, .01);
+  endCard(4, { lead: 'Acids bring H⁺ that clip onto the indicator. Bases pull it off. Each time, the molecule changes shape, and colour.' });
 }
 
 // ═════ Step 7: new shape, new colour ═════
@@ -3831,26 +4120,27 @@ async function s9a() {
   await stage({ view: 'bench', glass: CABC.pink, dress: 'kitchen', showBottles: false, solution: 'Red cabbage juice' });
   predict({ q: 'Lemon juice and vinegar both turn red cabbage juice pink. But some acids are stronger than others. If we take a strong acid and keep watering it down, what will happen to its colour in the juice?', options: S9_OPTS, onPick: v => { s9.p = v; go(s9b); } });
 }
+// tap a glass in the row to pour a few drops of it into the next glass
+const waterDown = (i, fn) => tapOnce({ label: 'Water it down into the next glass', chip: 'Water it down', icon: 'acid', pad: 6, rect: () => screenRect(ladder[i].g), onTap: fn });
 async function s9b() {
   let i = 0;
   const water = async () => {
     if (busy) return; controls([]); setBottles({}, true);
     await pourAcross(i, i + 1, PH_HEX[i + 2]); i++; tagGlass(i, i + 1); fillPh(i + 1);
     say(i < 6 ? `pH ${i + 1}: ten times less H<sup>+</sup> than the glass before.` : 'The last glass is almost plain water: pH 7.');
-    if (i < 6) controls([act('Water it down again', 'acid', water)]); else { await sleep(.9); go(s9c); }
+    if (i < 6) waterDown(i, water); else { await sleep(.9); go(s9c); }
   };
   const first = async () => {
     controls([]); setBottles({}, true); sub('');
     await addToGlass('acid', PH_HEX[1], ladder[0]); tagGlass(0, 1); fillPh(1);
-    say('Bright red. Now pour a few drops of it into the next glass, which is mostly water. That makes it 10 times weaker.');
-    controls([act('Water it down', 'acid', water)]);
+    say('Bright red. Now tap it to pour a few drops into the next glass, which is mostly water. That makes it 10 times weaker.');
+    waterDown(0, water);
   };
   const st = phStage({ bottles: { acid: first } });
   showLadder(true); showPhBar(true); benchBottles.base.visible = false; benchBottles.acid.position.set(-5.0, 0, .6);
   say('Each little glass has red cabbage juice in water. Tap the acid bottle to add a strong acid to the first one.');
   await st;
   sub(guessLine(S9_OPTS, s9.p));
-  controls([act('Add acid', 'acid', first)]);
 }
 async function s9c() {
   const back = async () => {
@@ -3862,9 +4152,9 @@ async function s9c() {
     const step = async () => {
       if (busy) return; controls([]);
       await pourAcross(i, i - 1, PH_HEX[14 - (7 - i)]); i--; const ph = 14 - (6 - i); tagGlass(i, ph); fillPh(ph);
-      if (i > 0) controls([act('Water it down again', 'base', step)]); else { await sleep(.9); go(s9d); }
+      if (i > 0) waterDown(i, step); else { await sleep(.9); go(s9d); }
     };
-    controls([act('Water it down', 'base', step)]);
+    waterDown(i, step);
   };
   const st = phStage({ bottles: { base: back } });
   showLadder(true); showPhBar(true); for (const ph of s9.filled) fillPh(ph);
@@ -3874,7 +4164,6 @@ async function s9c() {
   say({ purple: 'You called it! The colour slowly went back to purple.', same: 'It didn’t stay the same: as it got weaker, the colour slowly went back to purple.',
     blue: 'Not blue: watering an acid down makes it weaker, so it slowly goes back to purple, the colour of plain water.' }[s9.p] || 'As it got weaker, the colour slowly went back to purple.');
   sub('These numbers are the <b>pH scale</b>. pH 1 has the most H<sup>+</sup>, and each step up has 10 times less. Plain water is pH 7. Now let’s try a base. Tap the base bottle.');
-  controls([act('Add base', 'base', back)]);
 }
 async function s9d() {
   const st = phStage({ showBottles: false });
@@ -3898,7 +4187,7 @@ async function s9e() {
     return `<span class="phm" style="--x:${(ph - .5) / 14};--row:${row};--d:${(k++) * .15}s" title="${it.name}: about pH ${ph}">${it.ic}<i>${it.name}</i></span>`; }).join('');
   const d = s9.soap == null ? null : Math.abs(s9.soap - 10);
   say((d === 0 ? 'Spot on! Soap is about pH 10.' : d !== null && d <= 1 ? `Close! Soap is about pH 10, and you said ${s9.soap}.` : d !== null && s9.soap > 7 ? `Right side! Soap is a base, at about pH 10. You said ${s9.soap}.` : 'Soap is a base, at about pH 10.')
-    + ' Here are all the things from the sorting game, on the scale.');
+    + ' Here are some things from around the house, on the scale.');
   sub('These are rough numbers: real ones change from brand to brand.');
   controls([next('Finish this step', s9f, 'check')]);
 }
@@ -4060,11 +4349,14 @@ async function l2h() {
 async function l2i() {
   const v = views.acetic;
   await stage({ title: LAYERS[1], layer: 1, view: 'mol', mol: v, form: 'before', pairs: true });
-  say('On the left is acetic acid, the acid in vinegar. On the right is ammonia. Both have spare pairs and both have hydrogens. Vinegar’s H<sup>+</sup> sits on an oxygen. Who will end up holding it?');
-  choiceGroup(shuffle([{ label: 'Vinegar keeps it', icon: 'acid', value: 'keep' }, { label: 'Ammonia takes it', icon: 'base', value: 'take' }]), async val => {
-    controls([]); say(val === 'take' ? 'Good thinking. Watch.' : 'Let’s see. Watch.');
+  say('On the left is acetic acid, the acid in vinegar. On the right is ammonia. Both have spare pairs and both have hydrogens. Vinegar’s H<sup>+</sup> sits on an oxygen. Who will end up holding it? Tap that molecule.');
+  predictTag('Predict');
+  const pickMol = async val => {
+    acts.forEach(a => a.remove()); predictTag('Your guess is in'); controls([]); say(val === 'take' ? 'Good thinking. Watch.' : 'Let’s see. Watch.');
     await v.morph('after', 2.2); go(l2j);
-  });
+  };
+  const acts = [['keep', ['Cm', 'Hm1', 'Hm2', 'Hm3', 'Ck', 'Od', 'Oh', 'Hh'], 'Vinegar keeps it'], ['take', ['N', 'Hn1', 'Hn2', 'Hn3'], 'Ammonia takes it']]
+    .map(([val, ids, label]) => stageAct({ label, rect: () => atomsRect(ids, 26), onTap: () => pickMol(val) }));
 }
 async function l2j() {
   await stage({ title: LAYERS[1], layer: 1, view: 'mol', mol: views.acetic, form: 'after', pairs: true, halos: ['N'] });
@@ -4097,7 +4389,6 @@ async function l2k() {
     say('…making carbonic acid.');
     await sleep(1.4); go(l2l);
   };
-  controls([act('Add acid', 'acid', pour)]);
 }
 async function l2l() {
   const v = views.fizz;
@@ -4132,14 +4423,14 @@ function joinStep(view, k0, max, intro, done, nextFn) {
     const v = views[view];
     await stage({ title: SQ, layer: 1, view: 'mol', mol: v, form: 'k' + k0, pairs: true });
     say(intro);
-    let k = k0;
+    let k = k0, rings = [];
     const ask = () => {
       const free = Object.keys(v.def.atoms).filter(id => id.startsWith('H') && +id.slice(1) >= k);
-      controls([act('Join a hydrogen', 'arrow', () => join())]);
+      rings = free.map(id => stageAct({ label: 'Join this hydrogen', cls: 'round', pad: 4, rect: () => atomsRect([id], 20), onTap: () => join() }));
       startPick(free, () => join());
     };
     const join = async () => {
-      if (busy) return; busy = true; endPick(); controls([]);
+      if (busy) return; busy = true; endPick(); controls([]); rings.forEach(r => r.remove()); rings = [];
       k++; await v.morph('k' + k, 1.1); busy = false;
       if (k >= max) { say(done); controls([next('Next', nextFn)]); }
       else { say('Its one electron and one of the central atom’s hands make a shared pair: a bond. Join another.'); ask(); }
@@ -4152,7 +4443,7 @@ const sq1 = async () => {
   say('An oxygen atom has six outer electrons. Four sit in pairs. Two are on their own: those are oxygen’s hands for sharing.');
   controls([next('Next', sq2)]);
 };
-const sq2 = joinStep('jw', 0, 2, 'A hydrogen atom has just one electron. Tap a hydrogen, or the button, to join it to the oxygen.',
+const sq2 = joinStep('jw', 0, 2, 'A hydrogen atom has just one electron. Tap a hydrogen to join it to the oxygen.',
   'Water! Two bonds, and oxygen keeps two spare pairs. Spare pairs are what grab H<sup>+</sup> later.', () => sq3());
 const sq3 = joinStep('ja', 0, 3, 'Nitrogen has five outer electrons: one pair and three hands. Build ammonia.',
   'Ammonia: three bonds and one spare pair, its free hand.', () => sq4());
@@ -4242,34 +4533,35 @@ async function packetScene(o) {
 }
 async function l3c() {
   await packetScene({ electron: false });
-  say('Why does something absorb one colour and not another? Light travels in tiny packets. The stick on each packet shows its energy: violet carries the most, red the least.');
-  controls([act('Send the rainbow', 'replay', async () => {
-    controls([]); say('One packet of each colour, from ultraviolet to red. Watch them pass through the clear liquid…');
-    await parade();
+  say('Why does something absorb one colour and not another? Light travels in tiny packets. The stick on each packet shows its energy: violet carries the most, red the least. Tap Rainbow to send one of each.');
+  showPalette(true);
+  packets.onParade = async run => {
+    packets.onParade = null; say('One packet of each colour, from ultraviolet to red. Watch them pass through the clear liquid…');
+    await run;
     say('Nothing caught them, so every colour reaches the screen and they mix together into white light. The liquid looks clear.');
     controls([next('Next', l3d)]);
-  })]);
+  };
 }
 async function l3d() {
   await packetScene({ electron: true, level: 3 });
-  say('Now an electron sits in the liquid. Its energy jump, the blue arrow, fits a green packet exactly. Send the rainbow and watch.');
-  controls([act('Send the rainbow', 'replay', async () => {
-    controls([]); say('Watch the green packet…');
-    await parade();
+  say('Now an electron sits in the liquid. Its energy jump, the blue arrow, fits a green packet exactly. Tap Rainbow and watch.');
+  showPalette(true);
+  packets.onParade = async run => {
+    packets.onParade = null; say('Watch the green packet…');
+    await run;
     say('The electron caught the green packet and jumped up. A moment later it dropped back, giving the energy away as a little heat. The other colours mixed on the screen: without green, they make pinky-purple.');
     controls([next('Next', l3e)]);
-  })]);
+  };
 }
 async function l3e() {
   await packetScene({ electron: true, level: 2, draggable: true });
   showPalette(true);
-  say('Your turn: let’s see how the size of the jump decides the colour. Drag the yellow step (it moves in fixed steps; the dot on each step shows the colour it fits). Send single packets or the whole rainbow with the buttons under the flashlight. Catch two different colours and see what the liquid turns into.');
+  say('Your turn: let’s see how the size of the jump decides the colour. Drag the yellow step, or use the arrows next to it (it moves in fixed steps; the dot on each step shows the colour it fits). Send single packets or the whole rainbow with the buttons under the flashlight. Catch two different colours and see what the liquid turns into.');
   let done = false;
-  const btns = () => controls([
-    { label: 'Bigger jump', icon: 'up', onClick: () => setLevel(packets.level - 1) },
-    { label: 'Smaller jump', icon: 'down', onClick: () => setLevel(packets.level + 1) },
-    ...(done ? [next('Next', l3f)] : [])
-  ]);
+  for (const d of [-1, 1]) stageAct({ kind: 'button', chip: '', icon: d < 0 ? 'up' : 'down', label: d < 0 ? 'Bigger jump' : 'Smaller jump',
+    when: () => d < 0 ? packets.level > 0 : packets.level < PACKETS.length - 1, onTap: () => setLevel(packets.level + d),
+    rect: () => { const L = packetLayout(), r = pc.getBoundingClientRect(), half = L.narrow ? 48 : 70; return { x: r.left + L.ex + half + 36, y: r.top + L.y0 - gapE() * L.k + d * 26 }; } });
+  const btns = () => controls(done ? [next('Next', l3f)] : []);
   btns();
   packets.onCatch = nm => {
     const vis = [...packets.caught].filter(c => c !== 'uv');
@@ -4280,7 +4572,7 @@ async function l3e() {
 async function l3f() {
   await packetScene({ electron: true, level: 0 });
   say('In water, the jump is huge. Only ultraviolet packets fit, so every colour we can see passes straight through: water looks clear.');
-  controls([act('Send the rainbow', 'replay', () => parade()), next('Next', l3g)]);
+  showPalette(true); controls([next('Next', l3g)]);
 }
 async function l3g() {
   await packetScene({ electron: true, level: 3 });
@@ -4297,11 +4589,12 @@ async function l3h() {
   v.hiddenAtoms.clear(); stringViz.show(true); $('#chart').hidden = false; drawChart(1); fitChain(1, .8);
   say('Electrons on a highway behave like a guitar string. A longer string plays a lower note, and the electron makes a smaller jump.');
   let reached = false, predicted = false;
-  const builder = () => controls([
-    { label: 'Remove one', icon: 'back', disabled: n <= 1, onClick: () => step(-1) },
-    { label: 'Add double bond', icon: 'arrow', disabled: n >= 11, primary: !reached, onClick: () => step(1) },
-    ...(reached ? [next('Colours all around us', gq, 'leaf'), act('Back to the indicator', 'arrow', () => peel(3, 'Now back to the indicator. How does H⁺ change its highway?', l4a))] : [])
-  ]);
+  let tools = null;
+  const builder = () => {
+    tools = tools || [[1, 'plus', 'Add double bond', 'Add', () => n < 11], [-1, 'minus', 'Remove one double bond', 'Remove', () => n > 1]].map(([d, icon, label, chip, when]) =>
+      stageAct({ kind: 'button', icon, label, chip, when, onTap: () => step(d), rect: () => { const r = atomsRect(['E0'], 0); return r && { x: r.x + 84, y: r.y + d * -28 }; } }));
+    renderControls([...(reached ? [next('Colours all around us', gq, 'leaf'), act('Back to the indicator', 'arrow', () => peel(3, 'Now back to the indicator. How does H⁺ change its highway?', l4a))] : [])]);
+  };
   controls([act('Next', 'arrow', () => {
     say('Add double bonds to make the highway longer. Which way will the gap in the spectrum move?');
     choiceGroup(shuffle([{ label: 'Toward red', icon: 'arrow', value: 'red' }, { label: 'Toward ultraviolet', icon: 'back', value: 'uv' }]), val => {
@@ -4418,7 +4711,6 @@ async function l4s1() {
     controls([]); say('The base takes both H<sup>+</sup>. Each oxygen keeps the electrons from its O–H bond…');
     await takeH(v, ['HA', 'HB']); await v.morph('diphenolate', .9); go(l4s1b);
   };
-  controls([act('Add base', 'base', run)]);
 }
 async function l4s1b() {
   await L4({ mol: views.phenol, form: 'diphenolate', highways: true, pairs: true, glass: LIQUID.clear, meter: { absorb: 'uv' }, halos: ['OA', 'OB'] });
@@ -4457,7 +4749,6 @@ async function l4all() {
     await Promise.all([v.morph('base', 2.4), sleep(.6).then(() => slideAbsorb(552, 2)), sleep(1.4).then(() => fadeGlass(LIQUID.pink, 1))]);
     go(l4done);
   };
-  controls([act('Add base', 'base', run)]);
 }
 async function l4done() {
   await L4({ mol: views.phenol, form: 'base', hide: ['HA', 'HB'], highways: true, notes: true, glass: LIQUID.pink, meter: { absorb: 552 } });
@@ -4482,7 +4773,6 @@ async function l4m2() {
       await Promise.all([v.morph('acid', 2.6), sleep(.6).then(() => slideAbsorb(505, 2)), sleep(1.4).then(() => fadeGlass(LIQUID.red, 1))]);
       go(l4m3);
     };
-    controls([act('Add acid', 'acid', run)]);
   }, 'Lock in');
 }
 async function l4m3() {
@@ -4631,10 +4921,8 @@ function cabStep(i, from = null) {
     cabSeen.add(i);
     const handlers = { ...(i > 0 ? { acid: () => go(cabStep(i - 1, i)) } : {}), ...(i < CAB.length - 1 ? { base: () => go(cabStep(i + 1, i)) } : {}) };
     setBottles(handlers, true);
-    say(from === null ? 'Red cabbage juice is a natural indicator. Its colour comes from anthocyanin molecules. Here is the core of one in neutral juice: it absorbs yellow, so it looks purple. Add acid or base and watch it change.' : text);
+    say(from === null ? 'Red cabbage juice is a natural indicator. Its colour comes from anthocyanin molecules. Here is the core of one in neutral juice: it absorbs yellow, so it looks purple. Tap a bottle to add acid or base and watch it change.' : text);
     controls([
-      ...(i > 0 ? [{ label: 'Add acid', icon: 'acid', onClick: handlers.acid }] : []),
-      ...(i < CAB.length - 1 ? [{ label: 'Add base', icon: 'base', onClick: handlers.base }] : []),
       ...(cabSeen.size === CAB.length ? [act('Finish', 'check', () => peel(3, 'You peeled the whole onion!', theEnd, 'See what you learned'))] : [])
     ]);
   };
@@ -4723,6 +5011,7 @@ function boot() {
       } else {
         glasses.forEach((g, i) => { if (shown(g.g)) check('glass' + i, scr(g.g)); });
         for (const k of ['acid', 'base']) if (shown(benchBottles[k])) check('bottle ' + k, scr(benchBottles[k].userData.body));
+        shelfGroup.children.forEach((m, i) => { if (i && shown(m)) check('shelf prop ' + i, scr(m)); });
         if (shown(lamp)) check('lamp', scr(lamp)); if (shown(screen)) check('screen', scr(screen));
         if (shown(solid)) check('solid', scr(solid)); if (shown(eye)) check('eye', scr(eye));
       }
