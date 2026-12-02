@@ -2708,7 +2708,15 @@ const bottleText = (big, small) => (g, k) => {
   g.font = `600 ${Math.round(92 * k)}px "Baloo 2", sans-serif`; g.fillText(big, 448 * k, 800 * k);
   g.font = `600 ${Math.round(64 * k)}px "Baloo 2", sans-serif`; g.fillText(small, 448 * k, 900 * k);
 };
-const ART_LOOK = { lemon: ['lemon'], soda: ['soda'], acid: ['acid-blank', bottleText('Acid', 'H⁺')], base: ['base-blank', bottleText('Base', 'OH⁻')],
+// Until step 3 names them, the kitchen bottles hide the "(Acid)" / "(Base)" line printed on their labels:
+// each column of that line is repainted with the clean label paper just below it (measured on the 896-wide scale)
+const hideKind = (g, k) => {
+  const x0 = Math.round(367 * k), x1 = Math.round(529 * k), y0 = Math.round(905 * k), y1 = Math.round(975 * k), ys = Math.round(978 * k);
+  const d = g.getImageData(x0, y0, x1 - x0, y1 - y0), src = g.getImageData(x0, ys, x1 - x0, 1).data;
+  for (let y = 0; y < d.height; y++) for (let x = 0; x < d.width; x++) for (let c = 0; c < 4; c++) d.data[(y * d.width + x) * 4 + c] = src[x * 4 + c];
+  g.putImageData(d, x0, y0);
+};
+const ART_LOOK = { lemon: ['lemon'], soda: ['soda'], lemonPlain: ['lemon', hideKind], sodaPlain: ['soda', hideKind], acid: ['acid-blank', bottleText('Acid', 'H⁺')], base: ['base-blank', bottleText('Base', 'OH⁻')],
   cabbage: ['red-cabbage', null, [0, 0, .5, 1]], bowl: ['red-cabbage', null, [.5, 0, .5, 1]],
   beaker: ['beaker'], flask: ['flask'], tubes: ['test-tubes'], lamp: ['lamp'] };
 // returns a texture right away; it fills in (and resizes its bottle) once the image and font are ready
@@ -2782,9 +2790,19 @@ function dressBottles(mode) {
       labTex[kind] = labTex[kind] || u.lab.material.map;
       u.lab.material.map = d.label ? kitchenLabel(...d.label) : labTex[kind]; u.lab.material.needsUpdate = true;
       u.bulb.material.color.set(d.bulb); u.liq.material.color.set(d.liq);
-      setBottleArt(b, mode === 'kitchen' ? (kind === 'acid' ? 'lemon' : 'soda') : kind);
+      setBottleArt(b, bottleLook(kind));
     }
     dropMat[kind].color.set(d.drop);
+  }
+}
+// whether each kitchen bottle shows its "(Acid)" / "(Base)" line yet
+const bottleNamed = { acid: true, base: true };
+const bottleLook = kind => dressed !== 'kitchen' ? kind : (kind === 'acid' ? 'lemon' : 'soda') + (bottleNamed[kind] ? '' : 'Plain');
+function nameBottles(names) {
+  for (const kind of ['acid', 'base']) {
+    if (names[kind] === undefined || names[kind] === bottleNamed[kind]) continue;
+    bottleNamed[kind] = names[kind];
+    for (const b of [benchBottles[kind], camBottles[kind]]) setBottleArt(b, bottleLook(kind));
   }
 }
 const benchBottles = { acid: makeBottle('acid'), base: makeBottle('base') };
@@ -3150,7 +3168,8 @@ function molOptions(v, { highways = false, pairs = false, notes = false, slosh =
 }
 async function stage(o) {
   if (o.title !== undefined) setTitle(o.title);
-  dressBottles(o.dress || 'lab');
+  const early = !story.quest && story.step >= 1 && story.step <= 3;
+  dressBottles(o.dress || 'lab'); nameBottles({ acid: !early, base: !early });
   mysteryTag.visible = !!o.mystery; benchCab.visible = !!o.cabbage;
   if (o.view === 'bench') {
     hideExtras(); centreGlass(o.glass === undefined ? LIQUID.clear : o.glass);
@@ -3691,13 +3710,13 @@ async function s3a() {
   say('Remember step 1? Lemon juice turned the juice pink and baking soda turned it blue. Scientists have names for these two. Tap the lemon juice.');
   const base = async () => {
     say('Baking soda pushes it back…');
-    await addToGlass('base', CABC.blue); nameTag('base', 'Base');
+    await addToGlass('base', CABC.blue); nameTag('base', 'Base'); nameBottles({ base: true });
     say('Baking soda is a <b>base</b>. Bases turn red cabbage juice blue.');
     controls([next('Next', s3e)]);
   };
   const acid = async () => {
     say('A few drops of lemon juice…');
-    await addToGlass('acid', CABC.pink); nameTag('acid', 'Acid');
+    await addToGlass('acid', CABC.pink); nameTag('acid', 'Acid'); nameBottles({ acid: true });
     say('Lemon juice is an <b>acid</b>. Acids turn red cabbage juice pink. Now tap the baking soda.');
     setBottles({ base }, true);
   };
@@ -3705,7 +3724,7 @@ async function s3a() {
 }
 async function s3e() {
   await stage({ view: 'bench', glass: CABC.blue, dress: 'kitchen', showBottles: true, solution: 'Red cabbage juice' });
-  nameTag('acid', 'Acid'); nameTag('base', 'Base');
+  nameTag('acid', 'Acid'); nameTag('base', 'Base'); nameBottles({ acid: true, base: true });
   endCard(3, { lead: 'Now both bottles have names!', bwa: 'look' });
 }
 
