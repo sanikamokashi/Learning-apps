@@ -409,9 +409,13 @@ function joinDef(centre, hDirs, loneDirs) {
   return { atoms, rings: [], forms };
 }
 const TETRA = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(V.norm);
-const joinWater = () => joinDef('O', [[.6, .8, 0], [.6, -.8, 0]], [[-1, .55, .25], [-1, -.55, .25]]);
-const joinAmmonia = () => joinDef('N', [[.25, 1, .15], [1, -.15, .2], [.25, -1, .15]], [[-1, 0, .2]]);
-const joinMethane = () => joinDef('C', [[0, 1, .15], [1, 0, .15], [0, -1, .15], [-1, 0, .15]], []);
+// Real shapes: four electron groups (bonds or spare pairs) spread out to the corners of a tetrahedron,
+// about 109.5° apart. Methane is a tetrahedron, ammonia a pyramid with its spare pair on top,
+// and water is bent, with its two spare pairs sticking out in front and behind.
+const T_UP = [0, 1, 0], T_LOW = [90, 210, 330].map(a => [.943 * Math.cos(a * D2R), -1 / 3, .943 * Math.sin(a * D2R)]);
+const joinWater = () => joinDef('O', [[.816, -.577, 0], [-.816, -.577, 0]], [[0, .577, .816], [0, .577, -.816]]);
+const joinAmmonia = () => joinDef('N', T_LOW, [T_UP]);
+const joinMethane = () => joinDef('C', [T_UP, ...T_LOW], []);
 
 // Red cabbage: cyanidin (anthocyanin core, sugars left off) in four forms.
 function cyanidin() {
@@ -459,13 +463,13 @@ function cyanidin() {
 const canvasHost = $('#world');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer.setClearColor(0x000000, 0);
 } catch (e) { $('#fail').hidden = false; return; }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 canvasHost.append(renderer.domElement);
 const scene = new THREE.Scene();
-const PAPER = new THREE.Color('#f4efe4'), NAVY = new THREE.Color('#0b1a2e');
-scene.background = PAPER.clone();
+const NAVY = new THREE.Color('#0b1a2e');
+scene.background = null; // the page's Midnight / Instrument gradient shows through
 const camera = new THREE.PerspectiveCamera(34, 1, .1, 200);
 const insetRenderer = new THREE.WebGLRenderer({ antialias: true });
 insetRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -485,12 +489,19 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(-4, 9, 8
 
 // Bench world
 const bench = new THREE.Group(); scene.add(bench);
+// scene palette: Midnight lab for the story, Instrument (amber on near-black) for side quests
+const PAL = {
+  story: { top: '#22416a', front: '#0f2440', shelf: '#1d3a5e', disc: '#10243f', ring: '#4f7fb0', water: '#28466e', waterH: '#3a5d8a', glow: '#35dcff' },
+  lab: { top: '#3a2c18', front: '#1a1309', shelf: '#4a3820', disc: '#17110a', ring: '#8a6631', water: '#4a3a22', waterH: '#5e4a2c', glow: '#ffb547' }
+};
+const SM = { top: toon(PAL.story.top), front: toon(PAL.story.front), shelf: toon(PAL.story.shelf), water: toon(PAL.story.water), waterH: toon(PAL.story.waterH),
+  disc: new THREE.MeshBasicMaterial({ color: PAL.story.disc }), ring: new THREE.MeshBasicMaterial({ color: PAL.story.ring }) };
+let benchCab = null; const shelfProps = [];
 {
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), toon('#efe5d2')); wall.position.set(0, 6, -4); bench.add(wall);
-  const top = outline(new THREE.Mesh(new THREE.BoxGeometry(16, .5, 6), toon('#c98d52')), 1.01); top.position.set(0, -.25, -.4); bench.add(top);
-  const front = new THREE.Mesh(new THREE.BoxGeometry(40, 14, .2), toon('#a8703f')); front.position.set(0, -7.4, 2.5); bench.add(front);
+  const top = outline(new THREE.Mesh(new THREE.BoxGeometry(16, .5, 6), SM.top), 1.01); top.position.set(0, -.25, -.4); bench.add(top);
+  const front = new THREE.Mesh(new THREE.BoxGeometry(40, 14, .2), SM.front); front.position.set(0, -7.4, 2.5); bench.add(front);
   // shelf + bottles
-  const shelf = outline(new THREE.Mesh(new THREE.BoxGeometry(9, .22, 1.1), toon('#b77c45')), 1.02); shelf.position.set(-1.4, 3.6, -3.3); bench.add(shelf);
+  const shelf = outline(new THREE.Mesh(new THREE.BoxGeometry(9, .22, 1.1), SM.shelf), 1.02); shelf.position.set(-1.4, 3.6, -3.3); bench.add(shelf);
   const bottle = (x, body, cap, h = 1.3) => {
     const g = new THREE.Group();
     const b = outline(new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, h, 28), toon(body)), 1.07); b.position.y = h / 2; g.add(b);
@@ -499,8 +510,8 @@ const bench = new THREE.Group(); scene.add(bench);
     const l = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, h * .4, 28, 1, true), toon('#fdfcfa')); l.position.y = h * .5; g.add(l);
     g.position.set(x, 3.71, -3.3); bench.add(g); return g;
   };
-  bottle(-5, '#7a4a2a', '#e0322b'); bottle(-3.8, '#d9e6ea', '#2f63d6', 1.1); bottle(-2.6, '#8fbfa8', '#f3cf1c', .9);
-  const flask = outline(new THREE.Mesh(new THREE.ConeGeometry(.55, 1.1, 28), toon('#cfe9f2')), 1.07); flask.position.set(.4, 4.27, -3.3); bench.add(flask);
+  shelfProps.push(bottle(-5, '#7a4a2a', '#e0322b'), bottle(-3.8, '#d9e6ea', '#2f63d6', 1.1), bottle(-2.6, '#8fbfa8', '#f3cf1c', .9));
+  const flask = outline(new THREE.Mesh(new THREE.ConeGeometry(.55, 1.1, 28), toon('#cfe9f2')), 1.07); flask.position.set(.4, 4.27, -3.3); bench.add(flask); shelfProps.push(flask);
   // red cabbage
   const cab = new THREE.Group();
   const core = outline(new THREE.Mesh(new THREE.SphereGeometry(.75, 32, 20), toon('#7d3f98')), 1.05); cab.add(core);
@@ -509,7 +520,8 @@ const bench = new THREE.Group(); scene.add(bench);
     leaf.rotation.set(.3, i * 1.25, .5); leaf.position.set(Math.cos(i * 1.25) * .3, -.1, Math.sin(i * 1.25) * .3); cab.add(leaf);
   }
   cab.position.set(5.6, .7, -1.6); bench.add(cab);
-  const half = outline(new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .18, 32), toon('#e9d7ee')), 1.06); half.position.set(6.3, .1, -.4); half.rotation.z = .1; bench.add(half);
+  const half = outline(new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .18, 32), toon('#e9d7ee')), 1.06); half.position.set(6.3, .1, -.4); half.rotation.z = .1; cab.add(half); half.position.sub(cab.position);
+  benchCab = cab;
 }
 // lamp, beams and screen
 const lamp = new THREE.Group(); bench.add(lamp);
@@ -523,16 +535,19 @@ const lamp = new THREE.Group(); bench.add(lamp);
 const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, opacity: .95, depthWrite: false });
 const beamIn = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, 1, 20), beamMat);
 beamIn.rotation.z = Math.PI / 2; bench.add(beamIn);
-const beamOutMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, depthWrite: false });
+// the light leaving the glass fades away gently (there's no screen to catch it)
+const beamFade = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#fff'); gr.addColorStop(.45, '#fff'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); return new THREE.CanvasTexture(c); })();
+const beamOutMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, depthWrite: false, alphaMap: beamFade });
 const beamOut = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, 1, 20), beamOutMat); beamOut.rotation.z = Math.PI / 2; bench.add(beamOut);
 const screen = new THREE.Group(); bench.add(screen);
 {
   const card = outline(new THREE.Mesh(new THREE.BoxGeometry(.14, 2.3, 2.0), toon('#fdfcfa')), 1.04); card.position.y = 1.15; screen.add(card);
   const foot = outline(new THREE.Mesh(new THREE.BoxGeometry(.7, .14, 1.4), toon('#3d4450')), 1.06); foot.position.y = .07; screen.add(foot);
   screen.position.set(4.3, 0, 0); screen.rotation.y = -.55;
+  screen.children.forEach(m => { m.visible = false; }); // removed: the coloured beam already shows the colour that comes out
 }
 const spotMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const spot = new THREE.Mesh(new THREE.CircleGeometry(.42, 32), spotMat); spot.rotation.y = -Math.PI / 2; spot.position.set(-.08, 1.1, 0); screen.add(spot);
+const spot = new THREE.Mesh(new THREE.CircleGeometry(.42, 32), spotMat); spot.rotation.y = -Math.PI / 2; spot.position.set(-.08, 1.1, 0); screen.add(spot); spot.material.visible = false;
 
 function makeGlass(x) {
   const g = new THREE.Group();
@@ -540,10 +555,10 @@ function makeGlass(x) {
   const body = new THREE.Mesh(new THREE.CylinderGeometry(1.0, .92, 2.6, 40, 1, true), glassMat); body.position.y = 1.3;
   // cel outline: rim, base ring and the two silhouette edges (a back-face hull would show through the glass)
   const inkLine = new THREE.MeshBasicMaterial({ color: 0x141414 });
-  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, 2.6, 8), inkLine); e.position.set(sx * .965, 1.3, 0); e.rotation.z = sx * -.031; g.add(e); }
-  const foot = new THREE.Mesh(new THREE.TorusGeometry(.93, .045, 8, 48), inkLine); foot.rotation.x = Math.PI / 2; foot.position.y = .01; g.add(foot);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.02, .05, 8, 48), new THREE.MeshBasicMaterial({ color: 0x141414 })); rim.rotation.x = Math.PI / 2; rim.position.y = 2.6; g.add(rim);
-  const bottom = outline(new THREE.Mesh(new THREE.CylinderGeometry(.92, .92, .16, 40), toon('#d6eef8')), 1.04); bottom.position.y = .08; g.add(bottom);
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(.024, .024, 2.6, 8), inkLine); e.position.set(sx * .965, 1.3, 0); e.rotation.z = sx * -.031; g.add(e); }
+  const foot = new THREE.Mesh(new THREE.TorusGeometry(.93, .024, 8, 64), inkLine); foot.rotation.x = Math.PI / 2; foot.position.y = .01; g.add(foot);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.0, .03, 8, 64), new THREE.MeshBasicMaterial({ color: 0x141414 })); rim.rotation.x = Math.PI / 2; rim.position.y = 2.6; g.add(rim);
+  const bottom = outline(new THREE.Mesh(new THREE.CylinderGeometry(.92, .92, .16, 40), toon('#d6eef8')), 1.02); bottom.position.y = .08; g.add(bottom);
   const liqMat = toon('#dfeff0', { transparent: true, opacity: .85 });
   const liq = new THREE.Mesh(new THREE.CylinderGeometry(.9, .86, 1.7, 40), liqMat); liq.position.y = 1.0; g.add(liq);
   const surfMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9 });
@@ -562,14 +577,28 @@ function makeGlass(x) {
       liq.visible = surf.visible = !!hex;
       if (!hex) return;
       col.set(hex); liqMat.color.copy(col);
-      liqMat.opacity = hex === LIQUID.clear ? .45 : .97;
+      // near-colourless liquids (water, a splash of lemon) stay see-through
+      const hx = col.getHex(), pale = ((hx >> 16) & 255) + ((hx >> 8) & 255) + (hx & 255) > 2.55 * 255; // judged on the colour as written, not the linear value
+      liqMat.opacity = pale ? .2 : .97;
       surfMat.color.copy(col).lerp(new THREE.Color('#ffffff'), .35);
-      surfMat.opacity = hex === LIQUID.clear ? .5 : .95;
+      surfMat.opacity = pale ? .35 : .95;
     }
   };
 }
 const glasses = [makeGlass(0), makeGlass(-2.7), makeGlass(2.7)];
 const mainGlass = glasses[0];
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,.42)'); r.addColorStop(.5, 'rgba(255,255,255,.12)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const glassGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: PAL.story.glow, transparent: true, depthWrite: false, opacity: .55 }));
+glassGlow.scale.set(7, 6, 1); glassGlow.position.set(0, 1.3, -1.6); mainGlass.g.add(glassGlow);
+// the "?" tag on the mystery liquid (step 1)
+const mysteryTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture((g, w, h) => { g.fillStyle = '#eef3f8'; g.strokeStyle = '#040b16'; g.lineWidth = 4; g.beginPath(); g.roundRect(10, 10, w - 20, h - 20, 22); g.fill(); g.stroke(); g.fillStyle = '#0b1a2e'; g.font = '700 84px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', w / 2, h / 2 + 6); }), transparent: true }));
+mysteryTag.scale.setScalar(.62); mysteryTag.position.set(.62, .75, 1.02); mysteryTag.material.rotation = -.12; mysteryTag.renderOrder = 6; mainGlass.g.add(mysteryTag); mysteryTag.visible = false;
+function setScenePalette(lab) {
+  const P = lab ? PAL.lab : PAL.story;
+  for (const k of ['top', 'front', 'shelf', 'water', 'waterH', 'disc', 'ring']) SM[k].color.set(P[k]);
+  glassGlow.material.color.set(P.glow);
+  insetRenderer.setClearColor(lab ? '#17110a' : '#0b1a2e');
+}
 function setBeam(on, seenHex) {
   beamIn.visible = beamOut.visible = spot.visible = on;
   const gx = mainGlass.g.position.x, lx = -4.3, sx = 4.15;
@@ -582,10 +611,10 @@ function setBeam(on, seenHex) {
 // Molecule stage (far above the bench, seen through the "magnifier")
 const molStage = new THREE.Group(); molStage.position.set(0, 60, 0); scene.add(molStage);
 {
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(19, 72), new THREE.MeshBasicMaterial({ color: '#10243f' })); disc.position.set(3, 0, -7); molStage.add(disc);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(19, .16, 8, 120), new THREE.MeshBasicMaterial({ color: '#4f7fb0' })); ring.position.set(3, 0, -7); molStage.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(19, 72), SM.disc); disc.position.set(3, 0, -7); molStage.add(disc);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(19, .16, 8, 120), SM.ring); ring.position.set(3, 0, -7); molStage.add(ring);
   // drifting water molecules give the liquid context
-  const wMat = toon('#28466e'), hMat = toon('#3a5d8a');
+  const wMat = SM.water, hMat = SM.waterH;
   for (let i = 0; i < 18; i++) {
     const w = new THREE.Group();
     const o = new THREE.Mesh(new THREE.SphereGeometry(.34, 16, 10), wMat); w.add(o);
@@ -598,10 +627,11 @@ const molStage = new THREE.Group(); molStage.position.set(0, 60, 0); scene.add(m
 }
 
 // ───────────────────────── text sprites ─────────────────────────
-function labelTexture(draw, w = 128, h = 128) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'); draw(g, w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+function labelTexture(draw, w = 128, h = 128, ss = 2) {
+  const c = document.createElement('canvas'); c.width = w * ss; c.height = h * ss;
+  const g = c.getContext('2d'); g.scale(ss, ss); draw(g, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t;
 }
 function symbolSprite(text, fill, stroke, scale = .5) {
   const tex = labelTexture((g, w, h) => {
@@ -632,7 +662,7 @@ function ionTexture(main, sign) {
     g.strokeText(sign, w * .68, h / 2 - 22); g.fillText(sign, w * .68, h / 2 - 22);
   }, 256, 128);
 }
-const ringTex = labelTexture((g, w, h) => { g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.arc(w / 2, h / 2, 56, 0, TAU); g.stroke(); });
+const ringTex = labelTexture((g, w, h) => { g.strokeStyle = '#fff'; g.lineWidth = 2.2; g.beginPath(); g.arc(w / 2, h / 2, 58, 0, TAU); g.stroke(); }, 128, 128, 4);
 
 // ───────────────────────── molecule view ─────────────────────────
 const EL = {
@@ -710,6 +740,10 @@ class MolView {
     this.notes = false; this.time = 0;
     let rad = 0; for (const f of Object.values(def.forms)) for (const p of Object.values(f.pos)) rad = Math.max(rad, Math.hypot(...p));
     this.radius = rad + .6;
+    // half-width and half-height over every form, so the camera can frame the widest moment
+    let ex = 0, ey = 0;
+    for (const [name, f] of Object.entries(def.forms)) for (const [id, p] of Object.entries(f.pos)) { if ((f.gone || []).includes(id)) continue; ex = Math.max(ex, Math.abs(p[0])); ey = Math.max(ey, Math.abs(p[1])); }
+    this.ext = [ex + .9, ey + .9];
     this.rotX = 0; this.rotY = 0; this.tRotX = 0; this.tRotY = 0;
     this.group.visible = false;
     this.halos = [];
@@ -729,6 +763,9 @@ class MolView {
   atomWorld(id) { return this.group.localToWorld(this.atomObj[id].pos.clone()); }
   update(dt) {
     const F = this.formData[this.from], T = this.formData[this.to], t = this.t;
+    // zoomed in, atoms and sticks grow more slowly than the molecule, so lines stay crisp
+    const TH = this === activeMol ? molThin() : 1;
+    const ss = (sp, k = TH) => { sp.userData.s0 ??= sp.scale.x; sp.scale.setScalar(sp.userData.s0 * k); };
     this.rotX += (this.tRotX - this.rotX) * Math.min(1, dt * 8); this.rotY += (this.tRotY - this.rotY) * Math.min(1, dt * 8);
     this.group.rotation.set(this.rotX, this.rotY, 0);
     // camera direction in local space, for labels
@@ -745,12 +782,13 @@ class MolView {
       }
       if (this.hiddenAtoms.has(id)) vis = 0;
       o.vis = vis;
-      o.mesh.visible = vis > .02; o.mesh.position.copy(o.pos); o.mesh.scale.setScalar(o.r * Math.max(vis, .02));
+      o.mesh.visible = vis > .02; o.mesh.position.copy(o.pos); o.mesh.scale.setScalar(o.r * TH * Math.max(vis, .02));
       const toCam = camLocal.clone().sub(o.pos).normalize();
-      if (o.label) { o.label.visible = vis > .5; o.label.position.copy(o.pos).addScaledVector(toCam, o.r + .02); }
+      if (o.label) { o.label.visible = vis > .5; o.label.position.copy(o.pos).addScaledVector(toCam, o.r * TH + .02); ss(o.label); }
       const cf = this.def.forms[this.from].charges[id], ct = this.def.forms[this.to].charges[id];
       const cv = t < .5 ? cf : ct;
-      const cp = o.pos.clone().addScaledVector(right, o.r + .12).addScaledVector(up, o.r + .1).addScaledVector(toCam, .4);
+      const cp = o.pos.clone().addScaledVector(right, (o.r + .12) * TH).addScaledVector(up, (o.r + .1) * TH).addScaledVector(toCam, .4);
+      ss(o.charge); ss(o.chargePlus);
       o.charge.visible = cv === '-' && vis > .5; o.chargePlus.visible = cv === '+' && vis > .5;
       o.charge.position.copy(cp); o.chargePlus.position.copy(cp);
     }
@@ -784,7 +822,7 @@ class MolView {
       dots.forEach((m, i) => {
         m.visible = show && !(solo && i); if (!m.visible) return;
         const off = d.clone().cross(camLocal.clone().sub(c)).normalize().multiplyScalar(solo ? (side ? side * .11 : 0) : i ? .11 : -.11);
-        m.position.copy(c).add(off).addScaledVector(camLocal.clone().sub(c).normalize(), .14);
+        m.position.copy(c).add(off.multiplyScalar(TH)).addScaledVector(camLocal.clone().sub(c).normalize(), .14); m.scale.setScalar(.08 * TH);
       });
     }
     const yAxis = new THREE.Vector3(0, 1, 0);
@@ -806,14 +844,14 @@ class MolView {
       const mid = A.clone().add(B).multiplyScalar(.5);
       const place = (m, offset, r, shrink) => {
         m.visible = r > .004; m.quaternion.copy(q); m.position.copy(mid).addScaledVector(perp, offset);
-        m.scale.set(r, len * shrink, r);
+        m.scale.set(r * TH, len * shrink, r * TH);
       };
-      const off1 = b.ring ? 0 : -.11 * dbl, off2 = b.ring ? .24 * dbl : .11 * dbl, shrink2 = b.ring ? .62 : 1;
-      place(b.s1, off1, .085 * single, 1); place(b.h1, off1, (.085 + .04) * single, 1);
-      place(b.s2, off2, .07 * dbl, shrink2); place(b.h2, off2, (.07 + .04) * dbl, shrink2 * .97);
+      const off1 = (b.ring ? 0 : -.11 * dbl) * TH, off2 = (b.ring ? .24 * dbl : .11 * dbl) * TH, shrink2 = b.ring ? .62 : 1;
+      place(b.s1, off1, .085 * single, 1); place(b.h1, off1, (.085 + .03) * single, 1);
+      place(b.s2, off2, .07 * dbl, shrink2); place(b.h2, off2, (.07 + .03) * dbl, shrink2 * .97);
       let ring = 1;
       if (this.notes && !REDUCE) { const sz = (t < .5 ? F.pieceSize[k] : T.pieceSize[k]) || 6; ring = 1 + .32 * Math.sin(this.time * 70 / sz); }
-      b.hw.visible = glow > .01; b.hw.quaternion.copy(q); b.hw.position.copy(mid); b.hw.scale.set(.3 * (.4 + .6 * glow) * ring, len * .92, .3 * (.4 + .6 * glow) * ring);
+      b.hw.visible = glow > .01; b.hw.quaternion.copy(q); b.hw.position.copy(mid); b.hw.scale.set(.3 * (.4 + .6 * glow) * ring * TH, len * .92, .3 * (.4 + .6 * glow) * ring * TH);
       b.hw.material.opacity = .9 * glow;
       b.glow = glow;
     }
@@ -842,7 +880,7 @@ class MolView {
         if (m.visible) { const q = at(clamp(centre + (i - 3) * .42, 0, ext)); m.position.copy(q).addScaledVector(camLocal.clone().sub(q).normalize(), .3); }
       });
     }
-    for (const h of this.halos) { h.sprite.position.copy(this.atomObj[h.id].pos).addScaledVector(camLocal.clone().sub(this.atomObj[h.id].pos).normalize(), .5); const s = h.base * (1 + .12 * Math.sin(performance.now() / 260)); h.sprite.scale.setScalar(s); }
+    for (const h of this.halos) { h.sprite.position.copy(this.atomObj[h.id].pos).addScaledVector(camLocal.clone().sub(this.atomObj[h.id].pos).normalize(), .5); const s = h.base * TH * (1 + .12 * Math.sin(performance.now() / 260)); h.sprite.scale.setScalar(s); }
   }
   rebuildDots() {
     for (const d of this.dots) this.group.remove(d.mesh);
@@ -873,14 +911,14 @@ class MolView {
 // name chips under molecules; text can change with the molecule's form
 function chipTexture(text) {
   return labelTexture((g, w, h) => {
-    g.font = '600 46px "Baloo 2", sans-serif'; const tw = g.measureText(text).width, bw = Math.min(w - 8, tw + 44);
-    g.fillStyle = '#fdfcfa'; g.strokeStyle = '#242722'; g.lineWidth = 6; g.beginPath(); g.roundRect((w - bw) / 2, 8, bw, h - 16, 30); g.fill(); g.stroke();
-    g.fillStyle = '#141414'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 3);
+    g.font = '500 44px "Baloo 2", sans-serif'; const tw = g.measureText(text).width, bw = Math.min(w - 8, tw + 48);
+    g.fillStyle = 'rgba(14,32,56,.88)'; g.strokeStyle = '#3a5a82'; g.lineWidth = 2; g.beginPath(); g.roundRect((w - bw) / 2, 10, bw, h - 20, 30); g.fill(); g.stroke();
+    g.fillStyle = '#eef3f8'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 3);
   }, 640, 92);
 }
 function addLabels(v, list) {
   v.labels = list.map(l => {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, sizeAttenuation: false })); sp.renderOrder = 8; sp.scale.set(.36, .052, 1); v.group.add(sp);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, sizeAttenuation: false })); sp.renderOrder = 8; sp.center.set(.5, 1); sp.scale.set(.27, .039, 1); v.group.add(sp);
     return { ...l, sp, shown: null };
   });
 }
@@ -892,8 +930,10 @@ function updateLabels(v) {
     const ids = (l.atoms || Object.keys(v.atomObj)).filter(id => v.atomObj[id].vis > .5);
     l.sp.visible = !!text && ids.length > 0 && v.labelsOn !== false;
     if (!l.sp.visible) continue;
-    let x = 0, minY = Infinity; for (const id of ids) { const p = v.atomObj[id].pos; x += p.x; minY = Math.min(minY, p.y); }
-    l.sp.position.set(x / ids.length, minY - .9, 1.2);
+    let x = 0, minY = Infinity; for (const id of ids) { const p = v.atomObj[id].pos; x += p.x; minY = Math.min(minY, p.y - v.atomObj[id].r); }
+    // the chip's top edge sits just under the lowest atom; it keeps the same small size at any zoom
+    l.sp.position.set(x / ids.length, minY - .25, 1.2);
+    const f = clamp(innerWidth / innerHeight * .9, .62, 1) * .8 / (v === activeMol ? zoomer.z : 1); l.sp.scale.set(.27 * f, .039 * f, 1);
   }
 }
 
@@ -922,13 +962,12 @@ function tween(dur, fn) {
 }
 const sleep = s => tween(s, () => {});
 const views = {}; let activeMol = null;
-let camFrom = null, camTo = null, camT = 1;
+let camFrom = null, camTo = null, camT = 1, camId = 0, refitPending = false;
 const camState = { pos: new THREE.Vector3(0, 3.2, 12), look: new THREE.Vector3(0, 1.2, 0), offX: 0, offY: 0 };
-let theme = 0, themeTarget = 0;
 function setCamera(pos, look, dur = 1.4) {
   camFrom = { pos: camState.pos.clone(), look: camState.look.clone() };
   camTo = { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look) };
-  camT = 0; return tween(dur, t => { camT = ease(t); });
+  const id = ++camId; camT = 0; return tween(dur, t => { if (id === camId) camT = ease(t); });
 }
 let lastT = performance.now();
 const DEV_SPEED = location.hash === '#dev' ? 8 : 1; // validation only: the browser pane may throttle frames
@@ -941,10 +980,8 @@ function step(now) {
     const tw = tweens[i]; tw.t += dt / tw.dur; const k = Math.min(1, tw.t); tw.fn(k);
     if (k >= 1) { tweens.splice(i, 1); tw.res(); }
   }
-  if (camTo) { camState.pos.lerpVectors(camFrom.pos, camTo.pos, camT); camState.look.lerpVectors(camFrom.look, camTo.look, camT); if (camT >= 1) camTo = null; }
+  if (camTo) { camState.pos.lerpVectors(camFrom.pos, camTo.pos, camT); camState.look.lerpVectors(camFrom.look, camTo.look, camT); if (camT >= 1) { camTo = null; if (refitPending) { refitPending = false; refit(.35); } } }
   camera.position.copy(camState.pos); camera.lookAt(camState.look);
-  theme += (themeTarget - theme) * Math.min(1, dt * 3);
-  scene.background.copy(PAPER).lerp(NAVY, theme);
   for (const w of molStage.children) if (w.userData.sp) {
     w.userData.a += w.userData.sp * dt * .4;
     w.position.x = Math.cos(w.userData.a) * w.userData.r; w.position.y = Math.sin(w.userData.a) * w.userData.r * .62;
@@ -957,25 +994,100 @@ function step(now) {
   // cover molecule bob
   if (coverMol && coverMol.group.visible && !REDUCE) { coverMol.tRotY = Math.sin(now / 2000) * .45 + .25; coverMol.tRotX = .15; }
   renderer.render(scene, camera);
-  if (!$('#inset').hidden) { insetRenderer.setClearColor(PAPER); scene.background = null; insetRenderer.render(scene, insetCam); scene.background = PAPER.clone().lerp(NAVY, theme); }
+  if (!$('#inset').hidden) insetRenderer.render(scene, insetCam);
   if (packets.on) drawPackets(dt);
   if (stringViz) stringViz.update(dt);
   updateKbdTarget();
+  placeMeter();
+}
+// The part of the screen the 3D scene can use: below the top bar, left of the panel
+// (or above the bottom sheet on phones). The camera is offset so the scene is centred in it.
+const NARROW = () => innerWidth <= 820;
+let bottlesShown = false;
+const meterUnderGlass = () => !NARROW() && !activeMol && $('#packets').hidden && !$('#meter').hidden;
+// keep the spectrum card centred just below the glass while the camera moves
+function placeMeter() {
+  const target = mainGlass.g.visible ? mainGlass.g : solid.visible ? solid : null, m = $('#meter'), on = meterUnderGlass() && !!target;
+  m.classList.toggle('under-glass', on);
+  if (!on) { m.style.top = m.style.left = ''; return; }
+  const [x, y] = project(target.localToWorld(new THREE.Vector3(0, 0, 1.1)));
+  const vr = visRect(), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = clamp(x - w / 2, vr.x + 12, vr.x + vr.w - w - 12) + 'px';
+  m.style.top = Math.min(y + 18, innerHeight - h - 16) + 'px';
+}
+function visRect(noStrip = false) {
+  const w = innerWidth, h = innerHeight, css = getComputedStyle(document.documentElement);
+  if (document.body.classList.contains('question-cover-open')) return { x: 0, y: 0, w, h, cover: true };
+  const th = $('#top').offsetHeight + ($('#questbar').hidden ? 0 : $('#questbar').offsetHeight + 6);
+  // the light meter (bottom) and the chart (right) keep their own space, so the scene is framed beside them
+  const on = sel => { const el = $(sel); return !el.hidden && el.offsetHeight > 0 ? el : null; };
+  const m = on('#meter') || on('#phbar'), c = on('#chart');
+  if (NARROW()) {
+    const sh = $('#explain').offsetHeight, mh = m ? m.offsetHeight + 16 : 0, strip = !noStrip && activeMol && bottlesShown && !m ? 86 : 0;
+    return { x: 0, y: th, w, h: Math.max(120, h - th - sh - mh - strip) };
+  }
+  const pw = $('#explain').offsetWidth + parseFloat(css.getPropertyValue('--gap')) * 2;
+  // on the bench the meter sits just under the glass, over the bench front, so it needs no space of its own
+  const mh = m && !meterUnderGlass() ? m.offsetHeight + 34 : 0, cw = c ? c.offsetWidth + 30 : 0;
+  return { x: 0, y: th, w: Math.max(200, w - pw - cw), h: h - th - mh };
+}
+// camera distance so a box of half-size (hw, hh) around the look point fits the visible rect
+function fitDist(hw, hh) {
+  const r = visRect(), t = Math.tan(17 * D2R), aspect = innerWidth / innerHeight;
+  return Math.max(hw / (t * aspect * r.w / innerWidth), hh / (t * r.h / innerHeight));
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h;
-  const narrow = w <= 800;
-  const ox = narrow ? 0 : -w * camState.offX, oy = narrow ? -h * camState.offYNarrow : -h * camState.offY;
-  camera.setViewOffset(w, h, ox, oy || 0, w, h);
-  camera.updateProjectionMatrix();
+  const vr = visRect();
+  applyView();
   const r = $('#inset').getBoundingClientRect();
   if (r.width) { insetRenderer.setSize(r.width, r.height); insetCam.aspect = 1; insetCam.updateProjectionMatrix(); }
   document.documentElement.style.setProperty('--controls-h', $('#controls').offsetHeight + 'px');
   drawMeter();
 }
-camState.offX = .12; camState.offY = 0; camState.offYNarrow = -.02;
-addEventListener('resize', resize);
+camState.offX = .12;
+addEventListener('resize', () => { sizeSheet(); resize(); });
+// Zoom and pan for molecules: pinch, scroll wheel, the +/− buttons or the + and − keys.
+// The look point is drawn at the visible area's centre plus a pan offset (in pixels);
+// zooming keeps the point under the fingers (or cursor) still.
+const zoomer = { z: 1, panX: 0, panY: 0, bottles: false };
+const ZMIN = .6, ZMAX = 3.2;
+function applyView() {
+  const w = innerWidth, h = innerHeight, vr = visRect();
+  const cx = vr.x + vr.w / 2 + zoomer.panX, cy = vr.y + vr.h / 2 + zoomer.panY;
+  camera.zoom = zoomer.z;
+  camera.setViewOffset(w, h, vr.cover ? -w * camState.offX : w / 2 - cx, vr.cover ? 0 : h / 2 - cy, w, h);
+  camera.updateProjectionMatrix();
+  if (zoomer.bottles) placeCamBottles();
+}
+function clampPan() {
+  // never let the molecule's centre leave the visible area
+  const vr = visRect(), mx = vr.w * .45, my = vr.h * .45;
+  zoomer.panX = clamp(zoomer.panX, -mx, mx); zoomer.panY = clamp(zoomer.panY, -my, my);
+  if (zoomer.z < .999) zoomer.panX = zoomer.panY = 0;
+}
+function zoomAt(k, x, y) {
+  if (!activeMol || activeMol === coverMol) return;
+  const vr = visRect();
+  if (x === undefined) { x = vr.x + vr.w / 2 + zoomer.panX; y = vr.y + vr.h / 2 + zoomer.panY; }
+  const z1 = clamp(zoomer.z * k, ZMIN, ZMAX); k = z1 / zoomer.z; if (k === 1) return;
+  const cx = vr.x + vr.w / 2 + zoomer.panX, cy = vr.y + vr.h / 2 + zoomer.panY;
+  zoomer.panX = x - (x - cx) * k - (vr.x + vr.w / 2); zoomer.panY = y - (y - cy) * k - (vr.y + vr.h / 2);
+  zoomer.z = z1; clampPan(); applyView(); zoomUI();
+}
+const molThin = () => zoomer.z > 1 ? Math.pow(zoomer.z, -.55) : 1;
+function panBy(dx, dy) { zoomer.panX += dx; zoomer.panY += dy; clampPan(); applyView(); zoomUI(); }
+function resetZoom() { zoomer.z = 1; zoomer.panX = zoomer.panY = 0; applyView(); zoomUI(); }
+function zoomUI() {
+  const on = !!activeMol && activeMol !== coverMol;
+  $('#zoom').hidden = !on; if (!on) return;
+  $('#zoom-in').disabled = zoomer.z >= ZMAX - .001; $('#zoom-out').disabled = zoomer.z <= ZMIN + .001;
+  $('#zoom-reset').hidden = Math.abs(zoomer.z - 1) < .01 && !zoomer.panX && !zoomer.panY;
+}
+$('#zoom-in').addEventListener('click', () => zoomAt(1.35));
+$('#zoom-out').addEventListener('click', () => zoomAt(1 / 1.35));
+$('#zoom-reset').addEventListener('click', resetZoom);
 
 // ───────────────────────── meter: spectrum + wheel ─────────────────────────
 const meter = { absorb: null, wheel: true, spectrum: true, tappable: false, marker: null };
@@ -1010,7 +1122,7 @@ function drawMeter() {
     g.fillStyle = `rgb(${r},${gg},${b})`; g.strokeStyle = '#141414'; g.lineWidth = 3;
     g.beginPath(); g.roundRect(X(a) - 22, -1, 44, 15, 6); g.fill(); g.stroke();
   }
-  g.lineWidth = 4; g.strokeStyle = '#242722'; g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  g.lineWidth = 2; g.strokeStyle = '#242722'; g.strokeRect(x0, y0, x1 - x0, y1 - y0);
   g.fillStyle = '#141414'; g.font = '500 24px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top';
   g.fillStyle = '#fdfcfa'; g.fillText('UV', (X(NM0) + X(380)) / 2, y0 + 18);
   g.fillStyle = '#141414';
@@ -1026,7 +1138,7 @@ function drawMeter() {
     wg.beginPath(); wg.arc(cx, cy, ro, a0, a1); wg.arc(cx, cy, ri, a1, a0, true); wg.closePath();
     wg.fillStyle = s.hex; wg.fill();
     if (i === absIdx || extraIdx.includes(i) || main === 'all') { wg.fillStyle = 'rgba(14,14,20,.62)'; wg.fill(); }
-    wg.lineWidth = i === seenIdx ? 7 : 3; wg.strokeStyle = '#242722'; wg.stroke();
+    wg.lineWidth = i === seenIdx ? 4 : 1.5; wg.strokeStyle = '#242722'; wg.stroke();
   });
   if (absIdx >= 0 && !extra.length) {
     const ang = i => -Math.PI / 2 + i * TAU / 6;
@@ -1063,7 +1175,7 @@ function svg(path) { return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d
 const textPages = { pages: [], i: 0, held: null };
 function showText(html) { const el = $('#instruction'); el.innerHTML = html; el.classList.remove('fresh'); void el.offsetWidth; if (html) el.classList.add('fresh'); }
 function splitPages(html) {
-  const limit = innerWidth <= 800 ? 120 : 175, plain = s => s.replace(/<[^>]+>/g, '');
+  const limit = NARROW() ? 190 : 330, plain = s => s.replace(/<[^>]+>/g, '');
   if (plain(html).length <= limit) return [html];
   const sentences = html.match(/[^.!?…]+(?:[.!?…]+|$)\s*/g) || [html], pages = [];
   let cur = '';
@@ -1081,24 +1193,43 @@ function morePage() {
   if (textPages.i < textPages.pages.length - 1) return;
   const held = textPages.held; textPages.held = null; renderControls(held || []);
 }
-function setTitle(t) { $('#title').textContent = t; }
+// old screens name their layer; the panel shows the story's own step names instead
+function setTitle(t) { story.oldTitle = t; if (!story.step && !story.quest) $('#title').textContent = t; }
+function sub(html) { const el = $('#sub'); el.innerHTML = html || ''; el.hidden = !html; }
+function predictTag(text) { const el = $('#predict'); el.textContent = text || ''; el.hidden = !text; }
+function clearPanel() { sub(''); predictTag(''); $('#predict').classList.remove('done'); $('#choices').innerHTML = ''; delete $('#choices').dataset.locked; $('#extra').innerHTML = ''; }
 function controls(specs) {
   // while a long explanation still has pages left, keep its buttons until the last page
   if (textPages.pages.length > 1 && textPages.i < textPages.pages.length - 1) { textPages.held = specs; return $('#controls'); }
+  // clearing the buttons while something plays: keep them in place, greyed out, until the next ones arrive
+  // (Back and Key stay usable). A new screen still starts empty: go() and back() call renderControls directly.
+  if (!specs.length) {
+    const box = $('#controls'), btns = [...box.querySelectorAll('button')].filter(b => !b.dataset.always);
+    if (btns.length) { btns.forEach(b => { b.disabled = true; }); return box; }
+  }
   return renderControls(specs);
 }
 function renderControls(specs) {
-  const box = $('#controls'); box.innerHTML = '';
+  const box = $('#controls'), opts = $('#choices'); box.innerHTML = '';
+  if (specs.some(s => s.opt)) opts.innerHTML = '';
   const ex = typeof extraControls === 'function' ? extraControls(specs) : [];
   specs = [...ex.filter(e => e.label === 'Back'), ...specs, ...ex.filter(e => e.label !== 'Back')];
   for (const s of specs) {
     const b = document.createElement('button'); b.type = 'button';
-    b.className = 'ml-control' + (s.primary ? ' ml-control--primary' : '') + (s.quiet ? ' ml-control--quietline' : '');
+    if (s.opt) {
+      b.className = 'opt'; b.innerHTML = (s.swatch ? `<span class="sw" style="background:${s.swatch}" aria-hidden="true"></span>` : '') + '<span class="ml-button-label"></span>';
+      b.querySelector('.ml-button-label').textContent = s.label;
+      if (s.pressed !== undefined) b.setAttribute('aria-pressed', String(!!s.pressed));
+      b.addEventListener('click', () => { if (!busy) s.onClick(b); });
+      opts.append(b); continue;
+    }
+    b.className = 'ml-control' + (s.primary ? ' ml-control--primary' : '') + (s.quest ? ' ml-control--quest' : '');
     b.innerHTML = (s.swatch ? `<span class="swatch" style="background:${s.swatch}" aria-hidden="true"></span>` : s.icon ? svg(ICON[s.icon]) : '') + `<span class="ml-button-label"></span>`;
     b.querySelector('.ml-button-label').textContent = s.label;
     if (s.pressed !== undefined) b.setAttribute('aria-pressed', String(!!s.pressed));
     if (s.disabled) b.disabled = true;
     if (s.id) b.id = s.id;
+    if (s.always) b.dataset.always = '1';
     if (s.small) b.classList.add('ml-control--small');
     b.addEventListener('click', () => { if (!busy || s.always) s.onClick(b); });
     box.append(b);
@@ -1108,10 +1239,43 @@ function renderControls(specs) {
 }
 function choiceGroup(options, onCommit, checkLabel = 'Check') {
   let chosen = null;
-  const specs = options.map(o => ({ ...o, pressed: false, onClick: b => { chosen = o.value; box.querySelectorAll('[aria-pressed]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); box.querySelector('#commit').disabled = false; } }));
+  const specs = options.map(o => ({ ...o, opt: true, pressed: false, onClick: b => { chosen = o.value; $('#choices').querySelectorAll('[aria-pressed]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('#commit').disabled = false; } }));
   specs.push({ label: checkLabel, icon: 'check', primary: true, disabled: true, id: 'commit', onClick: () => { if (chosen !== null) onCommit(chosen); } });
   const box = controls(specs);
   return box;
+}
+// Predict first: one tap commits a prediction, then the step shows what really happens.
+// lead (optional) is feedback on the last screen, so the new question goes under it.
+function predict({ tag = 'Predict first', lead, q, options, onPick }) {
+  if (lead) { say(lead); sub(`<span class="predict">${tag}</span><span class="q">${q}</span>`); predictTag(''); }
+  else { predictTag(tag); say(q); }
+  const box = $('#choices'); box.innerHTML = ''; delete box.dataset.locked;
+  for (const o of options) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.dataset.value = o.value;
+    b.innerHTML = (o.swatch ? `<span class="sw" style="background:${o.swatch}" aria-hidden="true"></span>` : '') + '<span class="ml-button-label"></span><span class="mark"></span>';
+    b.querySelector('.ml-button-label').textContent = o.label;
+    b.addEventListener('click', () => {
+      if (busy || box.dataset.locked) return; box.dataset.locked = '1';
+      box.querySelectorAll('.opt').forEach(x => { x.disabled = true; x.setAttribute('aria-pressed', String(x === b)); });
+      b.querySelector('.mark').textContent = 'your guess';
+      onPick(o.value);
+    });
+    box.append(b);
+  }
+  return box;
+}
+// after the reveal: show the prediction again, marked against what happened (text marks, not just colour)
+function showPrediction(options, guess, actual, rightMark = 'what happened') {
+  const box = $('#choices'); box.innerHTML = ''; box.dataset.locked = '1';
+  for (const o of options) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.disabled = true;
+    const ok = o.value === actual, mine = o.value === guess;
+    b.classList.add(ok ? 'right' : mine ? 'wrong' : 'faded');
+    b.innerHTML = '<span class="ml-button-label"></span><span class="mark"></span>';
+    b.querySelector('.ml-button-label').textContent = o.label;
+    b.querySelector('.mark').textContent = ok ? (mine ? '✓ your guess' : '✓ ' + rightMark) : mine ? 'your guess' : '';
+    box.append(b);
+  }
 }
 function setDots(n, filled = [], miss = []) {
   const d = $('#dots'); d.innerHTML = '';
@@ -1129,31 +1293,42 @@ function portraitFit(pos, look) {
   const k = clamp(.95 / (innerWidth / innerHeight), 1, 2.4);
   return pos.map((v, i) => look[i] + (v - look[i]) * k);
 }
+function benchCam(wide) {
+  // wide: lamp and screen in view; otherwise just the glass and the two bottles
+  const look = [0, wide ? 1.5 : 1.4, 0], d = fitDist(wide === 'beam' ? 6.4 : wide === 'ladder' ? 6.5 : wide ? (NARROW() ? 4.6 : 5.0) : NARROW() ? 3.5 : 4.3, wide ? 2.5 : 2.3) * 1.04;
+  const dir = new THREE.Vector3(0, 2.55, 16).normalize();
+  return [[look[0], look[1] + dir.y * d, dir.z * d], look];
+}
 function benchView({ beam = true, lineup = false } = {}) {
-  hideExtras(); activeMol = null; pick = null;
+  hideExtras(); activeMol = null; pick = null; lastFit = null; document.body.classList.remove('mol-bottles'); zoomer.z = 1; zoomer.panX = zoomer.panY = 0; zoomUI();
   for (const v of Object.values(views)) v.group.visible = false;
   if (coverMol) coverMol.group.visible = false;
-  themeTarget = 0; $('#app').dataset.mlTheme = 'light';
-  $('#explain').classList.remove('ml-explanation--right');
   lamp.visible = beam; setBeam(beam, mainGlass.current);
   screen.visible = beam;
-  glasses[1].g.visible = glasses[2].g.visible = lineup;
-  setInset(false);
-  camState.offX = .14; camState.offYNarrow = .15; resize();
-  if (camState.pos.y > 30) { camTo = null; camState.pos.set(0, 5.5, 19); camState.look.set(0, 1.25, 0); }
-  return setCamera(portraitFit(...BENCH_CAM), BENCH_CAM[1], 1.2);
+  // the two spare glasses are only for the opening picture; steps place their own glasses
+  glasses[1].g.visible = glasses[2].g.visible = false;
+  setInset(false); resize();
+  const mode = beam ? 'beam' : lineup; lastFit = () => benchCam(mode);
+  const [pos, look] = benchCam(mode);
+  if (camState.pos.y > 30) { camTo = null; camState.pos.set(pos[0], pos[1] + 2, pos[2] * 1.2); camState.look.set(...look); }
+  return setCamera(pos, look, 1.2);
 }
+// room for the name chip under the molecule
+function molFit(mol) { const [hw, hh] = mol.ext, lab = mol.labels ? 1.1 : 0; return Math.max(fitDist(hw, hh + lab / 2) * 1.02, 9.5) * (mol.zoom || 1); }
+let lastFit = null;
+// re-frame the current view after the visible area changes (window size, chart or meter shown)
+function refit(dur = .45) { if (!lastFit) return; if (camTo) { refitPending = true; return; } resize(); const [p, l] = lastFit(); return setCamera(p, l, dur); }
+let refitTimer = 0;
+addEventListener('resize', () => { clearTimeout(refitTimer); refitTimer = setTimeout(() => refit(.3), 120); });
 function molView(mol, { highways = true, cut = true, pairs = false, notes = false, slosh = false } = {}) {
   hideExtras();
   for (const v of Object.values(views)) v.group.visible = v === mol;
-  activeMol = mol; mol.group.visible = true; mol.highwayShown = highways ? 1 : 0;
+  activeMol = mol; mol.group.visible = true; mol.highwayShown = highways ? 1 : 0; zoomer.z = 1; zoomer.panX = zoomer.panY = 0; zoomUI();
   mol.pairsShown = pairs ? 1 : 0; mol.notes = notes; mol.sloshOn = slosh;
   mol.tRotX = mol.tRotY = mol.rotX = mol.rotY = 0; mol.idle = true;
-  themeTarget = 1; $('#app').dataset.mlTheme = 'dark';
-  camState.offX = .21; camState.offYNarrow = .03; resize();
-  const narrow = innerWidth <= 800, aspect = innerWidth / innerHeight;
-  const fit = mol.radius / Math.tan(17 * D2R) / Math.min(1, aspect * (narrow ? 1.05 : .78)) * (narrow ? .96 : 1.02) * (mol.radius < 6 ? .8 : 1);
-  const fitMin = Math.max(fit, narrow ? 15 : 11.5) * (mol.zoom || 1);
+  resize();
+  // room for the name chip under the molecule
+  const fitMin = molFit(mol); lastFit = () => [[0, 59.3, molFit(mol) * 1.16], [0, 59.3, 0]];
   if (cut) { camTo = null; camState.pos.set(0, 59.3, fitMin * 1.9); camState.look.set(0, 59.3, 0); }
   return setCamera([0, 59.3, fitMin * 1.16], [0, 59.3, 0], 1.1);
 }
@@ -1167,24 +1342,61 @@ function zoomTransition(mol, opts) {
 let pick = null; // {candidates:[ids], onPick(id)}
 let dragging = false, down = null;
 const world = $('#world');
-world.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, rx: activeMol?.tRotX, ry: activeMol?.tRotY, moved: false }; world.setPointerCapture(e.pointerId); });
+const touches = new Map(); let pinch = null;
+const pinchInfo = () => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+world.addEventListener('pointerdown', e => {
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { world.setPointerCapture(e.pointerId); } catch { /* synthetic or stale pointer */ }
+  if (touches.size === 2 && activeMol && activeMol !== coverMol) { down = null; dragging = false; pinch = pinchInfo(); return; }
+  if (touches.size > 1) return;
+  // space + drag, right-drag or middle-drag moves the view instead of turning the molecule
+  const pan = !!activeMol && activeMol !== coverMol && (spaceHeld || e.button === 1 || e.button === 2);
+  down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, rx: activeMol?.tRotX, ry: activeMol?.tRotY, moved: false, pan };
+  if (pan) world.classList.add('panning');
+});
 world.addEventListener('pointermove', e => {
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && touches.size >= 2) {
+    const p = pinchInfo();
+    panBy(p.x - pinch.x, p.y - pinch.y); if (pinch.d > 8) zoomAt(p.d / pinch.d, p.x, p.y);
+    pinch = p; return;
+  }
   if (!down) return;
   const dx = e.clientX - down.x, dy = e.clientY - down.y;
+  if (down.pan) { down.moved = true; panBy(e.clientX - down.lx, e.clientY - down.ly); down.lx = e.clientX; down.ly = e.clientY; return; }
   if (!down.moved && Math.hypot(dx, dy) > 7) down.moved = true;
   if (down.moved && activeMol) {
     dragging = true; activeMol.idle = false;
     activeMol.tRotY = clamp(down.ry + dx * .008, -1.4, 1.4); activeMol.tRotX = clamp(down.rx + dy * .006, -.9, .9);
   }
 });
+const lift = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
 world.addEventListener('pointerup', e => {
+  const wasPinch = !!pinch || touches.size > 1; lift(e);
+  world.classList.remove('panning');
+  if (wasPinch) { down = null; dragging = false; return; }
   if (!down) return; const wasMoved = down.moved; down = null; dragging = false;
   if (wasMoved) return;
   if (typeof bottleTap === 'function' && bottleTap(e.clientX, e.clientY)) return;
   if (activeMol && pick) { const id = nearestAtom(e.clientX, e.clientY); if (id) pick.onPick(id); }
   else if (!activeMol && benchTap) { benchTap(e.clientX, e.clientY); }
 });
-world.addEventListener('pointercancel', () => { down = null; dragging = false; });
+world.addEventListener('pointercancel', e => { lift(e); down = null; dragging = false; world.classList.remove('panning'); });
+world.addEventListener('contextmenu', e => { if (activeMol) e.preventDefault(); });
+let spaceHeld = false;
+const typing = t => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName));
+addEventListener('keydown', e => {
+  if (e.code !== 'Space' || !activeMol || activeMol === coverMol || typing(e.target)) return;
+  e.preventDefault(); if (!spaceHeld) { spaceHeld = true; world.classList.add('can-pan'); }
+});
+addEventListener('keyup', e => { if (e.code === 'Space') { spaceHeld = false; world.classList.remove('can-pan'); } });
+addEventListener('blur', () => { spaceHeld = false; world.classList.remove('can-pan'); });
+world.addEventListener('wheel', e => {
+  if (!activeMol || activeMol === coverMol) return;
+  e.preventDefault();
+  // trackpad pinch arrives as a wheel event with ctrlKey and small deltas
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  zoomAt(Math.exp(-dy * (e.ctrlKey ? .01 : .0015)), e.clientX, e.clientY);
+}, { passive: false });
 function project(v) { const p = v.clone().project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight, p.z]; }
 function pickWorld(id) {
   if (id.startsWith('pair:')) { const dots = activeMol.pairObj[id.slice(5)].filter(m => m.visible); if (!dots.length) return null; const c = new THREE.Vector3(); dots.forEach(m => c.add(m.getWorldPosition(new THREE.Vector3()))); return c.multiplyScalar(1 / dots.length); }
@@ -1203,7 +1415,7 @@ function nearestAtom(x, y) {
 }
 function projRadius(id) {
   const w = activeMol.atomWorld(id), d = w.distanceTo(camera.position);
-  return activeMol.atomObj[id].r / (d * Math.tan(17 * D2R)) * innerHeight / 2;
+  return activeMol.atomObj[id].r * zoomer.z / (d * Math.tan(17 * D2R)) * innerHeight / 2;
 }
 let kbdIndex = -1;
 function kbdOrder() {
@@ -1211,6 +1423,9 @@ function kbdOrder() {
 }
 world.addEventListener('keydown', e => {
   if (!activeMol) return;
+  if (e.key === '+' || e.key === '=') { e.preventDefault(); return zoomAt(1.2); }
+  if (e.key === '-' || e.key === '_') { e.preventDefault(); return zoomAt(1 / 1.2); }
+  if (e.key === '0') { e.preventDefault(); return resetZoom(); }
   if (pick && ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
     e.preventDefault(); const ord = kbdOrder(); if (!ord.length) return;
     const cur = ord.indexOf(pick.kbd); const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
@@ -1276,13 +1491,18 @@ const solid = new THREE.Group(); bench.add(solid);
 const blockMat = toon('#fdfcfa');
 {
   const blk = outline(new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, 1.7), blockMat), 1.04); blk.position.y = .85; blk.rotation.y = .5; solid.add(blk); solid.userData.block = blk;
+  blk.add(new THREE.LineSegments(new THREE.EdgesGeometry(blk.geometry), new THREE.LineBasicMaterial({ color: '#141414' })));
   // a cover the same shape as the block, so nothing changes shape when it is lifted
-  const cloth = outline(new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.9, 1.9), toon('#6b5ca5')), 1.03);
+  const cloth = outline(new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.9, 1.9), toon('#8b95a3')), 1.03);
   cloth.position.y = .95; cloth.rotation.y = .5; cloth.visible = false; solid.add(cloth); solid.userData.cloth = cloth;
-  const knob = outline(new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 10), toon('#f3cf1c')), 1.12); knob.position.y = 1.1; cloth.add(knob);
+  const knob = outline(new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 10), toon('#c9ced6')), 1.12); knob.position.y = 1.1; cloth.add(knob);
 }
 solid.visible = false;
-function coverSolid(on) { solid.userData.cloth.visible = on; solid.userData.block.visible = !on; }
+function coverSolid(on) {
+  solid.userData.cloth.visible = on; solid.userData.block.visible = !on;
+  // the light stops at whichever surface is in front: the cover, or the block
+  const lx = -4.3, hit = on ? -.95 / Math.cos(.5) : BLOCK_HIT; beamIn.scale.y = hit - lx; beamIn.position.set((lx + hit) / 2, 1.1, 0);
+}
 const eye = new THREE.Group(); bench.add(eye);
 {
   const ball = outline(new THREE.Mesh(new THREE.SphereGeometry(.55, 32, 20), toon('#fdfcfa')), 1.06); eye.add(ball);
@@ -1290,14 +1510,29 @@ const eye = new THREE.Group(); bench.add(eye);
   const pupil = new THREE.Mesh(new THREE.CircleGeometry(.14, 24), new THREE.MeshBasicMaterial({ color: '#141414' })); pupil.position.z = .553; eye.add(pupil);
   const glint = new THREE.Mesh(new THREE.CircleGeometry(.05, 12), new THREE.MeshBasicMaterial({ color: '#ffffff' })); glint.position.set(.08, .08, .556); eye.add(glint);
   eye.position.set(-2.5, 3.4, 1.4); eye.lookAt(new THREE.Vector3(.2, 2.6, 14));
+  eye.children.forEach(m => { m.visible = false; }); // replaced by a small "You see" badge
+  const pill = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, map: labelTexture((g, w, h) => {
+    g.fillStyle = 'rgba(14,32,56,.94)'; g.strokeStyle = '#5b7aa3'; g.lineWidth = 3; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, (h - 8) / 2); g.fill(); g.stroke();
+    // a small eye: almond outline, iris and pupil
+    const cx = 62, cy = h / 2; g.strokeStyle = '#eef3f8'; g.lineWidth = 5; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(cx - 28, cy); g.quadraticCurveTo(cx, cy - 26, cx + 28, cy); g.quadraticCurveTo(cx, cy + 26, cx - 28, cy); g.stroke();
+    g.fillStyle = '#35dcff'; g.beginPath(); g.arc(cx, cy, 10, 0, TAU); g.fill(); g.fillStyle = '#0b1a2e'; g.beginPath(); g.arc(cx, cy, 4.5, 0, TAU); g.fill();
+    g.fillStyle = '#eef3f8'; g.font = '600 46px "Baloo 2", sans-serif'; g.textBaseline = 'middle'; g.fillText('You see', 104, cy + 3);
+  }, 300, 100) }));
+  pill.scale.set(1.5, .5, 1); pill.renderOrder = 9; eye.add(pill);
 }
 eye.visible = false;
-const bounceMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, depthWrite: false });
-const bounce = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, 1, 16), bounceMat); bench.add(bounce); bounce.visible = false;
+const bounceMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, depthWrite: false });
+const bounceGlow = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .16, depthWrite: false });
+const bounce = new THREE.Group(); bench.add(bounce); bounce.visible = false;
+// where the incoming beam meets the block's front face (the block is turned, so that face is a little left of x = -.85)
+const BLOCK_HIT = -.85 / Math.cos(.5);
 {
-  const a = new THREE.Vector3(-.8, 1.2, .2), b = eye.position.clone(), d = b.clone().sub(a);
-  bounce.position.copy(a).add(b).multiplyScalar(.5); bounce.scale.y = d.length() - .6;
-  bounce.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  const a = new THREE.Vector3(BLOCK_HIT, 1.1, 0), b = eye.position.clone().add(new THREE.Vector3(.35, -.3, 0)), d = b.clone().sub(a), L = d.length() - .25;
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, L, 12), bounceMat), glow = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, L, 16), bounceGlow);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(.15, .34, 16), bounceMat); tip.position.y = L / 2 + .12;
+  bounce.add(core, glow, tip);
+  bounce.position.copy(a).addScaledVector(d.clone().normalize(), L / 2); bounce.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
 }
 let lightMode = 'liquid';
 function setLightMode(mode, seenHex) {
@@ -1313,8 +1548,10 @@ function setLightMode(mode, seenHex) {
   if (glassy) bounce.visible = false;
   if (liquid) { mainGlass.set(c === '#fdfcfa' || glassy ? LIQUID.clear : c); setBeam(true, c === '#fdfcfa' || glassy ? null : c); }
   else {
-    blockMat.color.set(glassy ? '#dff3fb' : c); bounceMat.color.set(c);
-    const gx = 0, lx = -4.3; beamIn.scale.y = gx - .9 - lx; beamIn.position.set((lx + gx - .9) / 2, 1.1, 0);
+    // a white block gets a slightly cool tint so its faces stay readable in bright light
+    blockMat.color.set(glassy ? '#dff3fb' : c === '#fdfcfa' ? '#e6ecf4' : c); bounceMat.color.set(c); bounceGlow.color.set(c);
+    // the light stops at the block's surface and bounces off it; it doesn't go inside
+    const lx = -4.3, hit = BLOCK_HIT; beamIn.scale.y = hit - lx; beamIn.position.set((lx + hit) / 2, 1.1, 0);
   }
 }
 function hideExtras() {
@@ -1324,7 +1561,7 @@ function hideExtras() {
   for (const b of bubbles) molStage.remove(b.m); bubbles.length = 0;
 }
 const bubbles = [];
-const bubbleTex = labelTexture((g, w, h) => { g.strokeStyle = '#cfefff'; g.lineWidth = 8; g.beginPath(); g.arc(w / 2, h / 2, 46, 0, TAU); g.stroke(); g.fillStyle = 'rgba(207,239,255,.18)'; g.fill(); });
+const bubbleTex = labelTexture((g, w, h) => { g.strokeStyle = '#cfefff'; g.lineWidth = 3; g.beginPath(); g.arc(w / 2, h / 2, 46, 0, TAU); g.stroke(); g.fillStyle = 'rgba(207,239,255,.18)'; g.fill(); });
 function spawnBubbles(n = 26) {
   for (let i = 0; i < n; i++) {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTex, transparent: true, depthWrite: false }));
@@ -1357,42 +1594,160 @@ let stringViz = null;
 // ───────────────────────── acid and base bottles ─────────────────────────
 function bottleLabel(name, ion, sign, accent) {
   return labelTexture((g, w, h) => {
-    g.fillStyle = '#fdfcfa'; g.strokeStyle = accent; g.lineWidth = 8; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 18); g.fill(); g.stroke();
+    g.fillStyle = '#fdfcfa'; g.strokeStyle = accent; g.lineWidth = 3.5; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 18); g.fill(); g.stroke();
     g.fillStyle = '#141414'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = '600 52px "Baloo 2", sans-serif'; g.fillText(name, w / 2, h * .36);
     g.font = '600 40px "Baloo 2", sans-serif'; g.fillText(ion, w / 2 - 8, h * .72); g.font = '700 30px "Baloo 2", sans-serif'; g.fillText(sign, w / 2 + (ion.length > 1 ? 30 : 18), h * .62);
   }, 200, 160);
 }
-const tapMeTex = labelTexture((g, w, h) => { g.strokeStyle = '#ffd84a'; g.lineWidth = 10; g.setLineDash([16, 10]); g.beginPath(); g.arc(w / 2, h / 2, 54, 0, TAU); g.stroke(); });
+const tapMeTex = labelTexture((g, w, h) => { g.strokeStyle = '#ffd84a'; g.lineWidth = 1.6; g.lineCap = 'round'; g.setLineDash([5, 5]); g.beginPath(); g.arc(w / 2, h / 2, 56, 0, TAU); g.stroke(); }, 128, 128, 6);
+// ── Bottle artwork: PNGs on a bright green background, keyed out and cropped as they load ──
+const ART = window.__ASSETS || {};
+const artCache = {};
+// green pixels become transparent; edge pixels are softened and lose their green tint
+function keyGreen(img, label, part) {
+  // part: [x, y, w, h] as fractions, for a picture that holds more than one thing
+  const [px, py, pw, ph] = part || [0, 0, 1, 1], sw = Math.round(img.width * pw), sh = Math.round(img.height * ph);
+  const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+  const g = c.getContext('2d'); g.drawImage(img, Math.round(img.width * px), Math.round(img.height * py), sw, sh, 0, 0, sw, sh);
+  const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+  let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  // the background colour is whatever fills the corners (bright or muted green)
+  const W = c.width, H = c.height, bg = [0, 0, 0];
+  for (const [x, y] of [[2, 2], [W - 3, 2], [2, H - 3], [W - 3, H - 3]]) { const j = (y * W + x) * 4; for (let k = 0; k < 3; k++) bg[k] += p[j + k] / 4; }
+  for (let i = 0; i < p.length; i += 4) {
+    const r = p[i], gg = p[i + 1], b = p[i + 2], dist = Math.hypot(r - bg[0], gg - bg[1], b - bg[2]);
+    // two tests, so pictures with more than one green (a background and a green "table") still come out clean:
+    // close to the corner colour, or strongly green whatever its shade
+    const over = gg - Math.max(r, b), aDist = clamp((dist - 42) / 68, 0, 1), aOver = clamp((70 - over) / 45, 0, 1), a = Math.min(aDist, aOver);
+    if (a <= 0) { p[i + 3] = 0; continue; }
+    if (a < 1) {
+      p[i + 3] = Math.round(255 * a);
+      if (aDist <= aOver) for (let k = 0; k < 3; k++) p[i + k] = clamp(Math.round((p[i + k] - bg[k] * (1 - a)) / a), 0, 255); // take the background's share back out
+      else p[i + 1] = Math.max(r, b); // or just remove the green tint
+    }
+    const k = i / 4, x = k % c.width, y = (k / c.width) | 0;
+    if (p[i + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  }
+  g.putImageData(d, 0, 0);
+  if (label) label(g, img.width / 896);
+  // crop to the bottle, with a little room
+  const m = 4, w = x1 - x0 + 1 + m * 2, h = y1 - y0 + 1 + m * 2, out = document.createElement('canvas'); out.width = w; out.height = h;
+  out.getContext('2d').drawImage(c, x0 - m, y0 - m, w, h, 0, 0, w, h);
+  return out;
+}
+// label text on the blank bottles, centred on their paper label (measured on the 896×1200 original)
+const bottleText = (big, small) => (g, k) => {
+  g.fillStyle = '#2a2418'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `600 ${Math.round(92 * k)}px "Baloo 2", sans-serif`; g.fillText(big, 448 * k, 800 * k);
+  g.font = `600 ${Math.round(64 * k)}px "Baloo 2", sans-serif`; g.fillText(small, 448 * k, 900 * k);
+};
+const ART_LOOK = { lemon: ['lemon'], soda: ['soda'], acid: ['acid-blank', bottleText('Acid', 'H⁺')], base: ['base-blank', bottleText('Base', 'OH⁻')],
+  cabbage: ['red-cabbage', null, [0, 0, .5, 1]], bowl: ['red-cabbage', null, [.5, 0, .5, 1]],
+  beaker: ['beaker'], flask: ['flask'], tubes: ['test-tubes'], lamp: ['lamp'] };
+// returns a texture right away; it fills in (and resizes its bottle) once the image and font are ready
+function artTexture(look) {
+  if (artCache[look]) return artCache[look];
+  const [file, label, part] = ART_LOOK[look] || [];
+  if (!ART[file]) return null;
+  const tex = new THREE.CanvasTexture(document.createElement('canvas')); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  tex.userData = { aspect: .38, users: [] };
+  const img = new Image();
+  img.onload = () => (document.fonts?.load('600 40px "Baloo 2"') || Promise.resolve()).catch(() => {}).then(() => {
+    // the placeholder may already be on the GPU at a different size, so free it before the real picture goes up
+    const cv = keyGreen(img, label, part); tex.dispose(); tex.image = cv; tex.needsUpdate = true;
+    tex.userData.aspect = cv.width / cv.height; tex.userData.users.forEach(fit => fit());
+  });
+  img.src = ART[file];
+  return artCache[look] = tex;
+}
+const ART_H = 2.55;
+function setBottleArt(b, look) {
+  const u = b.userData, tex = artTexture(look); if (!tex || !u.art) return false;
+  u.art.material.map = tex; u.art.material.needsUpdate = true; u.art.visible = true;
+  const fit = () => { if (u.art.material.map === tex) u.art.scale.set(ART_H * tex.userData.aspect, ART_H, 1); };
+  if (!tex.userData.users.includes(fit)) tex.userData.users.push(fit);
+  fit();
+  for (const m of u.parts) m.visible = false;
+  return true;
+}
+function artCutout(look, height, parent) {
+  const tex = artTexture(look); if (!tex) return null;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, alphaTest: .02 }));
+  m.renderOrder = 2; const fit = () => m.scale.set(height * tex.userData.aspect, height, 1); tex.userData.users.push(fit); fit();
+  parent.add(m); return m;
+}
 function makeBottle(kind) {
   const g = new THREE.Group(), acid = kind === 'acid';
-  const body = outline(new THREE.Mesh(new THREE.CylinderGeometry(.48, .52, 1.25, 28), toon('#e9f4f7', { transparent: true, opacity: .55 })), 1.06); body.position.y = .62; g.add(body);
+  const body = outline(new THREE.Mesh(new THREE.CylinderGeometry(.48, .52, 1.25, 28), toon('#e9f4f7', { transparent: true, opacity: .55 })), 1.03); body.position.y = .62; g.add(body);
   const liq = new THREE.Mesh(new THREE.CylinderGeometry(.44, .48, .8, 28), toon('#f4fbfd', { transparent: true, opacity: .75 })); liq.position.y = .45; g.add(liq);
-  const shoulder = outline(new THREE.Mesh(new THREE.CylinderGeometry(.2, .48, .32, 28), toon('#e9f4f7', { transparent: true, opacity: .55 })), 1.08); shoulder.position.y = 1.41; g.add(shoulder);
-  const bulb = outline(new THREE.Mesh(new THREE.SphereGeometry(.25, 20, 14), toon(acid ? '#e0322b' : '#2f63d6')), 1.1); bulb.position.y = 1.78; bulb.scale.y = 1.3; g.add(bulb);
+  const shoulder = outline(new THREE.Mesh(new THREE.CylinderGeometry(.2, .48, .32, 28), toon('#e9f4f7', { transparent: true, opacity: .55 })), 1.04); shoulder.position.y = 1.41; g.add(shoulder);
+  const bulb = outline(new THREE.Mesh(new THREE.SphereGeometry(.25, 20, 14), toon(acid ? '#e0322b' : '#2f63d6')), 1.05); bulb.position.y = 1.78; bulb.scale.y = 1.3; g.add(bulb);
   const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: bottleLabel(acid ? 'Acid' : 'Base', acid ? 'H' : 'OH', acid ? '+' : '−', acid ? '#e0322b' : '#2f63d6') })); lab.scale.set(.95, .76, 1); lab.position.set(0, .66, .56); lab.renderOrder = 4; g.add(lab);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: tapMeTex, transparent: true, depthTest: false })); halo.scale.setScalar(2.6); halo.position.y = .9; halo.renderOrder = 9; g.add(halo);
-  g.userData = { kind, halo, body };
+  g.userData = { kind, halo, body, lab, bulb, liq, parts: [body, liq, shoulder, bulb, lab] };
+  // the artwork version: one flat picture standing on the bench, used for tapping too
+  const art = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, alphaTest: .02 }));
+  art.visible = false; art.renderOrder = 3; g.add(art); g.userData.art = art;
+  if (setBottleArt(g, kind)) g.userData.body = art;
   return g;
+}
+// The same two bottles, dressed as lab acid/base or as kitchen lemon juice / baking soda water
+function kitchenLabel(l1, l2, accent) {
+  return labelTexture((g, w, h) => {
+    g.fillStyle = '#fdfcfa'; g.strokeStyle = accent; g.lineWidth = 3.5; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 18); g.fill(); g.stroke();
+    g.fillStyle = '#141414'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '600 46px "Baloo 2", sans-serif'; g.fillText(l1, w / 2, h * .37); g.font = '500 34px "Baloo 2", sans-serif'; g.fillText(l2, w / 2, h * .7);
+  }, 200, 160);
+}
+const DRESS = {
+  lab: { acid: { name: 'acid', bulb: '#e0322b', liq: '#f4fbfd', drop: '#cfeefa' }, base: { name: 'base', bulb: '#2f63d6', liq: '#f4fbfd', drop: '#cfeefa' } },
+  kitchen: { acid: { name: 'lemon juice', bulb: '#f3cf1c', liq: '#f5d547', drop: '#f5d547', label: ['Lemon', 'juice', '#d9a80a'] },
+    base: { name: 'baking soda water', bulb: '#fdfcfa', liq: '#eef7fa', drop: '#e8f6fa', label: ['Baking', 'soda', '#8fb5c4'] } }
+};
+let dressed = 'lab';
+const labTex = {};
+function dressBottles(mode) {
+  if (mode === dressed) return; dressed = mode;
+  for (const kind of ['acid', 'base']) {
+    const d = DRESS[mode][kind];
+    for (const b of [benchBottles[kind], camBottles[kind]]) {
+      const u = b.userData;
+      labTex[kind] = labTex[kind] || u.lab.material.map;
+      u.lab.material.map = d.label ? kitchenLabel(...d.label) : labTex[kind]; u.lab.material.needsUpdate = true;
+      u.bulb.material.color.set(d.bulb); u.liq.material.color.set(d.liq);
+      setBottleArt(b, mode === 'kitchen' ? (kind === 'acid' ? 'lemon' : 'soda') : kind);
+    }
+    dropMat[kind].color.set(d.drop);
+  }
 }
 const benchBottles = { acid: makeBottle('acid'), base: makeBottle('base') };
 benchBottles.acid.position.set(-2.35, 0, 1.1); benchBottles.base.position.set(2.35, 0, 1.1);
 bench.add(benchBottles.acid, benchBottles.base);
 scene.add(camera);
 const camBottles = { acid: makeBottle('acid'), base: makeBottle('base') };
-camera.add(camBottles.acid, camBottles.base);
+camera.add(camBottles.acid, camBottles.base); zoomer.bottles = true;
 const bottleState = { acid: null, base: null };
 function placeCamBottles() {
   // bottom-left, below the explanation, clear of the molecule
-  const narrow = innerWidth <= 800, a = innerWidth / innerHeight, half = 8 * Math.tan(17 * D2R), y = narrow ? -half * .55 : -half * .62, sc = narrow ? .3 : .36;
-  const x0 = narrow ? -half * a * .72 : -half * a * .86;
-  camBottles.acid.position.set(x0, y, -8); camBottles.base.position.set(x0 + (narrow ? .55 : .85), y, -8);
-  for (const b of Object.values(camBottles)) { b.scale.setScalar(sc); b.rotation.set(0, 0, 0); }
+  // They ride with the camera at depth 8, so convert screen spots (bottom-left of the visible
+  // area) into camera space, undoing the molecule zoom and pan so they stay still on screen.
+  const narrow = NARROW(), vr = visRect(true), z = zoomer.z, k = innerHeight / 2 / (8 * Math.tan(17 * D2R));
+  const cx = vr.x + vr.w / 2 + zoomer.panX, cy = vr.y + vr.h / 2 + zoomer.panY, sc = narrow ? .3 : .36;
+  // phones: with the meter showing, the bottles share its row (the meter moves over to make room)
+  const mr = narrow && !$('#meter').hidden ? $('#meter').getBoundingClientRect() : null;
+  const half = .55 * sc * k, tx = vr.x + 12 + half, gap = 2 * half + (narrow ? 6 : 12);
+  const ty = mr ? mr.top + mr.height / 2 + 6 : vr.y + vr.h - (narrow ? 40 : 96);
+  document.documentElement.style.setProperty('--bw', Math.round(tx + gap + half + 10) + 'px');
+  const at = x => [(x - cx) / (k * z), (cy - ty) / (k * z) - .9 * sc / z];
+  camBottles.acid.position.set(...at(tx), -8); camBottles.base.position.set(...at(tx + gap), -8);
+  for (const b of Object.values(camBottles)) { b.scale.setScalar(sc / z); b.rotation.set(0, 0, 0); }
 }
 function setBottles(handlers, show) {
   handlers = handlers || {};
   bottleState.acid = handlers.acid || null; bottleState.base = handlers.base || null;
-  const mol = !!activeMol, present = show ?? !!(bottleState.acid || bottleState.base);
+  const mol = !!activeMol, present = show ?? !!(bottleState.acid || bottleState.base); bottlesShown = present;
+  document.body.classList.toggle('mol-bottles', mol && present);
   for (const k of ['acid', 'base']) {
     const on = !!bottleState[k];
     // both bottles stay on the bench together; only the one you can use glows
@@ -1414,22 +1769,23 @@ function bottleTap(x, y) {
 function nudgeBottle(b, kind) {
   const r0 = b.rotation.z; tween(.5, t => { b.rotation.z = r0 + Math.sin(t * TAU * 2) * .12 * (1 - t); });
   const el = $('#instruction'), keep = el.innerHTML, other = kind === 'acid' ? 'base' : 'acid';
-  showText(`Adding more ${kind} won’t change anything right now. Try the ${other} bottle.`);
-  setTimeout(() => { if (el.textContent.startsWith('Adding more')) showText(keep); }, 3200);
+  if (!bottleState[other]) return;
+  showText(`Not that one right now. Try the ${DRESS[dressed][other].name} bottle.`);
+  setTimeout(() => { if (el.textContent.startsWith('Not that one')) showText(keep); }, 3200);
 }
-function bottleMouth(b) { return b.localToWorld(new THREE.Vector3(0, 2.0, 0)); }
-async function tipBottle(b, onPour) {
+function bottleMouth(b) { return b.localToWorld(new THREE.Vector3(0, b.userData.art?.visible ? 2.5 : 2.0, 0)); }
+async function tipBottle(b, onPour, glass = mainGlass) {
   const home = b.position.clone(), r0 = b.rotation.z, dir = b.userData.kind === 'acid' ? -1 : 1, isBench = b.parent === bench;
   b.userData.halo.visible = false;
   // bench: place the bottle so its mouth ends right above the middle of the glass
-  const ang = dir * (isBench ? 1.9 : 2.7), mouth = new THREE.Vector3(-Math.sin(ang) * 2.0, Math.cos(ang) * 2.0, 0);
-  const lift = isBench ? new THREE.Vector3(mainGlass.g.position.x, 3.05, .1).sub(mouth).sub(home) : new THREE.Vector3(0, 1.1, 0);
+  const ang = dir * (isBench ? 1.9 : 2.7), ml = b.userData.art?.visible ? 2.5 : 2.0, mouth = new THREE.Vector3(-Math.sin(ang) * ml, Math.cos(ang) * ml, 0);
+  const lift = isBench ? new THREE.Vector3(glass.g.position.x, 3.05, .1).sub(mouth).sub(home) : new THREE.Vector3(0, 1.1, 0);
   await tween(.55, t => { const k = ease(t); b.position.copy(home).addScaledVector(lift, k); b.rotation.z = r0 + ang * k; });
   if (onPour) await onPour(); else await sleep(.3);
   await tween(.45, t => { const k = ease(t); b.position.copy(home).addScaledVector(lift, 1 - k); b.rotation.z = r0 + ang * (1 - k); });
 }
 const dropMat = { acid: new THREE.MeshBasicMaterial({ color: '#cfeefa' }), base: new THREE.MeshBasicMaterial({ color: '#cfeefa' }) };
-async function addToGlass(kind, toHex) {
+async function addToGlass(kind, toHex, glass = mainGlass) {
   busy = true;
   const b = benchBottles[kind];
   await tipBottle(b, async () => {
@@ -1437,8 +1793,8 @@ async function addToGlass(kind, toHex) {
     for (let i = 0; i < 3; i++) { const d = new THREE.Mesh(sphGeo, dropMat[kind]); d.scale.setScalar(.12); d.position.copy(m0); scene.add(d); drops.push(d); }
     await tween(.7, t => drops.forEach((d, i) => { const k = clamp(t * 1.6 - i * .25, 0, 1); d.position.set(m0.x, lerp(m0.y, 1.85, k * k), m0.z); d.visible = k > 0 && k < 1; }));
     drops.forEach(d => scene.remove(d));
-  });
-  await fadeGlass(toHex, 1);
+  }, glass);
+  await fadeGlass(toHex, 1, glass);
   busy = false;
 }
 const takeH = (mol, ids) => { busy = true; return tipBottle(camBottles.base, () => baseTakes(mol, ids, bottleMouth(camBottles.base))); };
@@ -1465,9 +1821,11 @@ const E_OF = nm => 1240 / nm, NM_OF = e => 1240 / e;
 const packets = { on: false, level: 3, electron: true, photons: [], caught: new Set(), jump: 0, heat: [], draggable: false, drag: false, onCatch: null, mix: null, speed: 115 };
 const pc = $('#packets'), pg = pc.getContext('2d');
 function packetLayout() {
-  const W = pc.clientWidth, H = pc.clientHeight, narrow = W <= 800;
-  const k = narrow ? H * .085 : H * .1;
-  return { W, H, k, narrow, sx: narrow ? 44 : W * .38, ex: narrow ? W * .46 : W * .56, y0: narrow ? H * .62 : H * .66, gx: narrow ? W * .72 : W * .74, scx: narrow ? W * .92 : W * .9 };
+  // everything sits in the visible scene area: left of the panel, or above the bottom sheet
+  const W = pc.clientWidth, H = pc.clientHeight, R = visRect(), narrow = R.w <= 620;
+  // on phones the colour buttons sit along the top, so the energy steps start lower down
+  const y0 = R.y + R.h * (narrow ? .84 : .64), k = narrow ? Math.max(12, Math.min(R.h * .11, (y0 - R.y - 62) / 3.6)) : Math.min(R.h * .11, 90);
+  return { W, H, k, narrow, sx: R.x + (narrow ? 44 : Math.max(70, R.w * .1)), ex: R.x + R.w * (narrow ? .44 : .42), y0, gx: R.x + R.w * (narrow ? .72 : .7), scx: R.x + R.w * (narrow ? .92 : .9) };
 }
 const gapE = () => E_OF(PACKETS[packets.level]);
 function setLevel(i) { packets.level = clamp(i, 0, PACKETS.length - 1); meter.absorb = packets.electron ? PACKETS[packets.level] : null; drawMeter(); }
@@ -1581,6 +1939,7 @@ pc.addEventListener('keydown', e => { if (!packets.draggable) return; if (e.key 
 const COLOUR_NAMES = ['ultraviolet', 'violet', 'blue', 'green', 'yellow', 'orange', 'red'];
 function placePalette() {
   const L = packetLayout(), p = $('#palette');
+  if (L.narrow) { const vr = visRect(); p.style.left = '10px'; p.style.top = (vr.y + 6) + 'px'; return; }
   p.style.left = Math.max(12, L.sx - 52) + 'px'; p.style.top = (L.y0 + 48) + 'px';
 }
 function showPalette(on) {
@@ -1625,48 +1984,20 @@ function drawChart(current) {
   c.setAttribute('aria-label', `Chart: ${pts.map(n => n + ' double bonds absorb about ' + CHAIN_NM[n] + ' nanometres').join('; ')}`);
 }
 
-// ───────────────────────── onion, peel and layer map ─────────────────────────
+// ───────────────────────── layer names (older screens still use them) ─────────────────────────
 const LAYERS = ['The colour change', 'Acids and bases', 'Why things have colour', 'The indicator’s highway'];
-const ONION = ['#f2dce8', '#e6b7cf', '#d48cb3', '#b9638f'];
-function onionSVG(layer, size) {
-  const R = [200, 150, 100, 50], c = size / 2, s = size / 440;
-  return R.map((r, i) => {
-    const peeled = layer < 3 && i < layer, current = layer < 3 ? i === layer : true;
-    const stroke = current && layer < 3 ? '#ffd84a' : '#242722';
-    return `<circle cx="${c}" cy="${c}" r="${r * s}" fill="${peeled ? 'none' : ONION[i]}" stroke="${peeled ? '#b9b0a3' : stroke}" stroke-width="${(current && layer < 3 ? 10 : 4) * Math.max(s, .5)}" ${peeled ? 'stroke-dasharray="10 10"' : ''}/>`;
-  }).join('') + (layer === 3 ? `<path d="M${c - 22 * s} ${c} l${16 * s} ${16 * s} l${30 * s} -${32 * s}" fill="none" stroke="#fdfcfa" stroke-width="${9 * s}" stroke-linecap="round" stroke-linejoin="round"/>` : '');
+function setOnion() {}
+// older screens end a layer with peel(); in the story it simply leads on to the next step
+function peel(layer, question, onGo) {
+  if (story.quest) return goTo(QUESTS[story.quest].end);
+  if (story.step) return goTo(STEPS[story.step - 1].end);
+  return go(onGo);
 }
-function setOnion(layer) { $('#dots').innerHTML = `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">${onionSVG(layer, 30)}</svg>`; }
-function peel(layer, question, onGo, label) {
-  const el = $('#peel'), stage = $('.ml-stage');
-  el.querySelector('#peel-question').textContent = question;
-  el.querySelector('.ml-button-label').textContent = label || (layer === 3 ? 'Back to the indicator' : 'Dig deeper');
-  el.querySelector('#peel-onion').innerHTML = onionSVG(layer, 440);
-  for (const ch of stage.children) if (ch !== el) ch.inert = true;
-  el.hidden = false; el.classList.remove('peel-in'); void el.offsetWidth; el.classList.add('peel-in');
-  el.querySelector('#peel-go').focus({ preventScroll: true });
-  el.querySelector('#peel-go').onclick = () => { closePeel(); go(onGo); };
-}
-function closePeel() { $('#peel').hidden = true; for (const ch of $('.ml-stage').children) ch.inert = false; }
-const MAP = () => [
-  [LAYERS[0], 'flask', () => l1a()], [LAYERS[1], 'acid', l2a], ['Side quest: how atoms join', 'mol', sq1], [LAYERS[2], 'star', l3a],
-  ['Side quest: colours all around us', 'leaf', gq], [LAYERS[3], 'mol', l4a], ['Final check', 'question', c1], ['Red cabbage', 'leaf', cab0]
-];
-$('#map-btn').addEventListener('click', () => {
-  const list = $('#map-list'); list.innerHTML = '';
-  for (const [label, icon, fn] of MAP()) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'ml-control';
-    b.innerHTML = svg(ICON[icon]) + '<span class="ml-button-label"></span>'; b.querySelector('span').textContent = label;
-    b.onclick = () => { $('#map').hidden = true; closePeel(); go(fn); }; list.append(b);
-  }
-  $('#map').hidden = false; list.querySelector('button').focus();
-});
-$('#map-close').onclick = () => { $('#map').hidden = true; $('#map-btn').focus(); };
-$('#map').addEventListener('keydown', e => { if (e.key === 'Escape') $('#map-close').click(); });
+function closePeel() {}
 
 // ───────────────────────── molecule key (refresher) ─────────────────────────
 const atomDot = (fill, letter, dark) => `<svg viewBox="0 0 58 30"><circle cx="15" cy="15" r="12" fill="${fill}" stroke="#141414" stroke-width="2.5"/>${letter ? `<text x="15" y="20" text-anchor="middle" font-family="Baloo 2" font-weight="600" font-size="13" fill="${dark ? '#141414' : '#fdfcfa'}">${letter}</text>` : ''}</svg>`;
-$('#legend').innerHTML = `<button type="button" class="legend-close" aria-label="Close key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button><ul>
+const KEY_HTML = `<ul class="key">
  <li>${atomDot('#4a5262')}Carbon atom (grey)</li>
  <li>${atomDot('#f4f1ea', '', true)}Hydrogen atom (white)</li>
  <li><svg viewBox="0 0 58 30"><circle cx="12" cy="15" r="10" fill="#e5483f" stroke="#141414" stroke-width="2.5"/><text x="12" y="19.5" text-anchor="middle" font-family="Baloo 2" font-weight="600" font-size="12" fill="#fdfcfa">O</text><circle cx="40" cy="15" r="10" fill="#3f7fe0" stroke="#141414" stroke-width="2.5"/><text x="40" y="19.5" text-anchor="middle" font-family="Baloo 2" font-weight="600" font-size="12" fill="#fdfcfa">N</text></svg><span>Other atoms carry their letter</span></li>
@@ -1676,6 +2007,7 @@ $('#legend').innerHTML = `<button type="button" class="legend-close" aria-label=
  <li><svg viewBox="0 0 58 30"><rect x="4" y="10" width="50" height="11" rx="5" fill="#35dcff" opacity=".8"/></svg><span>Glow: electron highway</span></li>
  <li><svg viewBox="0 0 58 30"><circle cx="15" cy="15" r="10" fill="#fdfcfa" stroke="#141414" stroke-width="2.5"/><path d="M10 15h10M15 10v10" stroke="#141414" stroke-width="3"/><circle cx="42" cy="15" r="10" fill="#fdfcfa" stroke="#141414" stroke-width="2.5"/><path d="M37 15h10" stroke="#141414" stroke-width="3"/></svg><span>Plus or minus: an electric charge</span></li>
 </ul>`;
+$('#legend').innerHTML = `<button type="button" class="legend-close" aria-label="Close key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>` + KEY_HTML;
 function legendOff() { $('#legend').hidden = true; }
 function toggleLegend(btn) {
   const L = $('#legend'); if (!L.hidden) return legendOff();
@@ -1697,11 +2029,14 @@ function cancelAll() {
   for (const b of [...Object.values(benchBottles), ...Object.values(camBottles)]) b.rotation.z = 0;
   benchBottles.acid.position.set(-2.35, 0, 1.1); benchBottles.base.position.set(2.35, 0, 1.1); placeCamBottles();
   $('#zoomwipe').hidden = true; spectrumHandler = null; benchTap = null; packets.onCatch = null;
+  closeBwa(); clearPanel(); hideSort();
+  try { showLadder(false); showPhBar(false); } catch { /* not built yet during start-up */ }
+  benchCab.scale.setScalar(1); benchCab.position.set(5.6, .7, -1.6); if (typeof chunks !== 'undefined') { chunks.visible = false; showBowl(false); jgLiq.scale.y = 1; jgLiq.position.y = 1; } glassLabel.scale.set(2.6, .69, 1);
 }
-function go(fn) { hist.push(fn); cancelAll(); say(''); renderControls([]); return fn(); }
-function back() { if (hist.length < 2) return; hist.pop(); cancelAll(); closePeel(); say(''); renderControls([]); hist[hist.length - 1](); }
+function go(fn) { fn = boundary(fn); crossing = false; hist.push(fn); cancelAll(); track(fn); say(''); renderControls([]); return fn(); }
+function back() { if (hist.length < 2) return; hist.pop(); cancelAll(); const fn = hist[hist.length - 1]; track(fn); say(''); renderControls([]); fn(); }
 function extraControls() {
-  if (noExtras) return [];
+  if (noExtras || opening?.isOpen) return [];
   const out = [];
   if (activeMol && activeMol !== coverMol) out.push({ label: 'Key', icon: 'key', quiet: true, always: true, onClick: b => toggleLegend(b) });
   if (hist.length > 1) out.push({ label: 'Back', icon: 'back', quiet: true, small: true, always: true, onClick: back });
@@ -1713,20 +2048,25 @@ function molOptions(v, { highways = false, pairs = false, notes = false, slosh =
 }
 async function stage(o) {
   if (o.title !== undefined) setTitle(o.title);
-  if (o.layer !== undefined) setOnion(o.layer);
+  dressBottles(o.dress || 'lab');
+  mysteryTag.visible = !!o.mystery; benchCab.visible = !!o.cabbage;
   if (o.view === 'bench') {
     hideExtras(); centreGlass(o.glass === undefined ? LIQUID.clear : o.glass);
-    const cam = benchView({ beam: !!o.beam });
-    showMeter(o.meter || { wheel: false, spectrum: false }); setBottles(o.bottles, o.showBottles);
-    await cam;
+    showMeter(o.meter || { wheel: false, spectrum: false });
+    const cam = benchView({ beam: !!o.beam, lineup: o.lineup || false });
+    setSolution(o.solution !== undefined ? o.solution : '');
+    setBottles(o.bottles, o.showBottles);
+    void cam; // the camera glides in while the screen finishes setting up (nothing left over shows meanwhile)
   } else if (o.view === 'mol') {
     const v = o.mol; resetMol(v, o.form);
     if (o.keepGone) v.hiddenAtoms.clear();
     for (const id of o.hide || []) v.hiddenAtoms.add(id);
     if (o.glass !== undefined) centreGlass(o.glass);
-    if (activeMol === v && !o.recam) { hideExtras(); molOptions(v, o); }
-    else await molView(v, { highways: !!o.highways, pairs: !!o.pairs, notes: !!o.notes, slosh: !!o.slosh });
-    setInset(!!o.inset); showMeter(o.meter || { wheel: false, spectrum: false }); setBottles(o.bottles, o.showBottles);
+    const hadMeter = !$('#meter').hidden; bottlesShown = !!(o.showBottles ?? (o.bottles && (o.bottles.acid || o.bottles.base)));
+    showMeter(o.meter || { wheel: false, spectrum: false });
+    if (activeMol === v && !o.recam) { hideExtras(); molOptions(v, o); if (hadMeter !== !$('#meter').hidden) refit(); }
+    else molView(v, { highways: !!o.highways, pairs: !!o.pairs, notes: !!o.notes, slosh: !!o.slosh });
+    setInset(!!o.inset); setBottles(o.bottles, o.showBottles);
     if (o.halos) v.setHalos(o.halos);
   }
   setSolution(o.solution !== undefined ? o.solution : o.view === 'mol' ? SOLN(o.mol) : '');
@@ -1761,7 +2101,7 @@ const glassLabel = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true
 function setSolution(name) {
   solutionName = name || '';
   const chip = $('#inset-label'); chip.hidden = !solutionName || $('#inset').hidden; chip.textContent = solutionName;
-  if (solutionName) { glassLabel.material.map = labelTexture((g, w, h) => { g.fillStyle = '#fdfcfa'; g.strokeStyle = '#242722'; g.lineWidth = 6; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 26); g.fill(); g.stroke(); g.fillStyle = '#141414'; g.font = '600 40px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(solutionName, w / 2, h / 2 + 3); }, 512, 136); glassLabel.material.needsUpdate = true; }
+  if (solutionName) { glassLabel.material.map = labelTexture((g, w, h) => { g.fillStyle = '#fdfcfa'; g.strokeStyle = '#242722'; g.lineWidth = 3; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 26); g.fill(); g.stroke(); g.fillStyle = '#141414'; g.font = '600 40px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(solutionName, w / 2, h / 2 + 3); }, 512, 136); glassLabel.material.needsUpdate = true; }
   glassLabel.visible = !!solutionName && !activeMol;
   positionInsetLabel();
 }
@@ -1771,7 +2111,7 @@ function positionInsetLabel() {
 }
 // the water made when a base takes an H⁺ drifts off and becomes part of the surrounding water
 function joinSolution(worldPos) {
-  const p = molStage.worldToLocal(worldPos.clone()), w = new THREE.Group(), wMat = toon('#28466e'), hMat = toon('#3a5d8a');
+  const p = molStage.worldToLocal(worldPos.clone()), w = new THREE.Group(), wMat = SM.water, hMat = SM.waterH;
   w.add(new THREE.Mesh(new THREE.SphereGeometry(.34, 16, 10), wMat));
   for (const s2 of [-1, 1]) { const h = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 8), hMat); h.position.set(s2 * .4, -.3, 0); w.add(h); }
   const a = Math.atan2(p.y / .62, p.x), r = Math.max(4, Math.hypot(p.x, p.y / .62));
@@ -1788,11 +2128,12 @@ function resetMol(v, form) {
 }
 function centreGlass(colour) {
   glasses.forEach((g, k) => { g.g.visible = k === 0; g.cloth.visible = false; });
+  glasses[1].g.position.x = -2.7; glasses[2].g.position.x = 2.7;
   glasses[0].g.position.x = 0; glasses[0].set(colour);
 }
-function fadeGlass(toHex, dur = 1.2) {
-  const from = new THREE.Color(mainGlass.current || LIQUID.clear), to = new THREE.Color(toHex), c = new THREE.Color();
-  return tween(dur, t => { c.copy(from).lerp(to, ease(t)); mainGlass.set('#' + c.getHexString()); }).then(() => mainGlass.set(toHex));
+function fadeGlass(toHex, dur = 1.2, glass = mainGlass) {
+  const from = new THREE.Color(glass.current || LIQUID.clear), to = new THREE.Color(toHex), c = new THREE.Color();
+  return tween(dur, t => { c.copy(from).lerp(to, ease(t)); glass.set('#' + c.getHexString()); }).then(() => glass.set(toHex));
 }
 const next = (label, fn, icon = 'arrow') => ({ label, icon, primary: true, onClick: () => go(fn) });
 const act = (label, icon, fn) => ({ label, icon, primary: true, onClick: fn });
@@ -1808,23 +2149,822 @@ function tapQuestion(v, { candidates, correct, wrong, right, hint, onSolved, nex
 }
 
 async function showCover() {
-  busy = false; cancelAll(); hist.length = 0; closePeel(); hideExtras();
+  busy = false; cancelAll(); hist.length = 0; hideExtras(); closeBasics();
+  story.step = 0; story.quest = null; setLab(false); renderStepper();
+  mysteryTag.visible = false; benchCab.visible = false; dressBottles('lab');
   for (const v of Object.values(views)) v.group.visible = false;
-  activeMol = null; themeTarget = 0; $('#app').dataset.mlTheme = 'light';
+  activeMol = null;
   glasses[0].set(LIQUID.pink); glasses[1].set(LIQUID.orange); glasses[2].set(LIQUID.red);
   glasses.forEach(g => { g.cloth.visible = false; g.g.visible = true; });
   glasses[0].g.position.x = 0; glasses[1].g.position.x = -2.7; glasses[2].g.position.x = 2.7;
   lamp.visible = true; screen.visible = false; setBeam(true, LIQUID.pink); beamOut.visible = spot.visible = false;
   setInset(false); controls([]); say(''); setTitle(''); showMeter({ wheel: false, spectrum: false }); setBottles({});
   coverMol.group.visible = true;
+  opening.show(true);
   camState.offX = .2; resize();
   { const look = innerWidth <= 800 ? [.6, 2.6, 0] : [.6, 2.3, 0]; camState.pos.set(...portraitFit([.6, 4.4, 17.5], look)); camState.look.set(...look); camTo = null; }
-  opening.show(true);
 }
 function startLesson() {
   evidence = { items: {} }; progress.checked = false; chartSeen.clear(); seenKey = false;
   coverMol.group.visible = false; hist.length = 0;
-  go(l1a);
+  sizeSheet(); resize();
+  go(saved.last > 1 ? welcomeBack : s1a);
+}
+
+// ───────────────────────── story: steps, side quests, progress ─────────────────────────
+// One table drives the step bar, progress and side quests. Each step points at its first screen;
+// SCREEN maps every screen function to the step or side quest it belongs to.
+// Every step finishes on an end card (sum = the one-line takeaway). That card is the only place,
+// besides the step bar once the step is done, where side quests are offered.
+const STEPS = [
+  { t: 'The mystery liquid', sum: 'One liquid, lots of colours. Lemon juice pushes it towards pink, baking soda pushes it back through purple to blue, and it can go back and forth again and again.' },
+  { t: 'What’s in the glass?', sum: 'A liquid that changes colour when you add an acid or a base is called a pH indicator. Red cabbage juice is one, and you can make it at home.' },
+  { t: 'Acid, base or neutral?', sum: 'Acids turn red cabbage juice pink. Bases turn it blue or green. Neutral things, like water, leave it purple.' },
+  { t: 'What acids and bases really are', sum: 'Acids give away H⁺. Bases grab H⁺ with a spare pair of electrons.' },
+  { t: 'Acids and bases reshape the indicator', sum: 'Bases pull H⁺ off the indicator molecule and acids put it back. Same atoms, but a new shape each time.' },
+  { t: 'New shape, new colour', sum: 'Each shape soaks up a different colour of light. The pink shape soaks up green and the blue shape soaks up orange, so we see a different colour.' },
+  { t: 'Phenolphthalein: clear to pink', early: true, sum: 'In base, phenolphthalein’s roadblock goes flat, its highways join into one, and it turns pink.' },
+  { t: 'The pH scale', sum: 'The pH scale says how acidic or basic something is. Low numbers are acids, 7 is neither, and high numbers are bases. Each step means 10 times more or less H⁺.' },
+  { t: 'Try it at home' }
+];
+const QUESTS = {
+  bonds: { from: 4, t: 'Molecules and bonds', ask: 'How do atoms join up to make molecules?', sum: 'Atoms join by sharing pairs of electrons. Spare pairs are what grab H⁺.' },
+  reactions: { from: 5, t: 'Other acid and base reactions', ask: 'What else happens when acids meet bases? Fizz, and more.', sum: 'Acids and bases react in other ways too, like the fizz when baking soda meets an acid.' },
+  colour: { from: 6, t: 'How things get their colour', ask: 'Why are carrots orange, leaves green and white things white?', sum: 'Things look coloured because of the light they soak up. What’s left over is the colour you see.' },
+  highway: { from: 7, t: 'Why a longer highway', ask: 'Why does a longer highway soak up redder light?', sum: 'A longer highway is like a longer guitar string: a smaller energy jump, so it soaks up redder light.' },
+  more: { from: 7, t: 'More indicators', ask: 'Meet more indicators: methyl orange, and all the colours red cabbage can make.', sum: 'Different indicators change in different ways, but it’s always H⁺ reshaping an electron highway.' }
+};
+const SCREEN = new Map();
+const story = { step: 0, quest: null, returnTo: null, oldTitle: '' };
+function buildStory() {
+  const S = (n, fn, more = []) => { STEPS[n - 1].fn = fn; for (const f of [fn, ...more]) SCREEN.set(f, { step: n }); };
+  const Q = (id, fn, more = []) => { QUESTS[id].fn = fn; for (const f of [fn, ...more]) SCREEN.set(f, { quest: id }); };
+  S(1, s1a);
+  S(2, s2a); S(3, s4a);
+  S(4, s5a, [s5b, s5c, s5d, s5e]);
+  S(5, s6a, [s6b, s6c, s6d]);
+  S(6, s7a, [s7b, s7c]);
+  // step 7 still runs the earlier version's screens until it is ported
+  S(7, l4a, [l4b, l4c, l4d, l4s1, l4s1b, l4s2, l4s3, l4all, l4done]);
+  S(8, s9a, [s9b, s9c, s9d, s9e]);
+  Q('bonds', sq1, [sq2, sq3, sq4, sqEnd, l2i, l2j, l2j2, l2j3]);
+  Q('reactions', l2k, [l2l]);
+  Q('colour', l3b, [l3b2, l3c, l3d, l3e, l3f, l3g, gq]);
+  Q('highway', l3h);
+  Q('more', l4m1, [l4m2, l4m3, cab0]);
+  STEPS.forEach((s, i) => { if (!s.fn) { s.fn = soon(i + 1); SCREEN.set(s.fn, { step: i + 1 }); } });
+  // end cards: step 1 has its own (it answers the child's prediction); built-later steps end on their placeholder
+  STEPS.forEach((s, i) => { const n = i + 1; s.end = ({ 1: s1e, 2: s2b, 3: s4b, 4: s5f, 5: s6e, 6: s7d, 8: s9f })[n] || (s.fn.isSoon ? s.fn : stepEnd(n)); SCREEN.set(s.end, { step: n, end: true }); });
+  for (const [id, q] of Object.entries(QUESTS)) { q.end = questEnd(id); SCREEN.set(q.end, { quest: id, end: true }); }
+  SCREEN.set(welcomeBack, { step: 0 });
+}
+// Older screens run on into the next layer. A step or side quest never flows into another one:
+// the flow stops at its end card instead, and only the child's own choice crosses over.
+let crossing = false;
+function goTo(fn) { crossing = true; return go(fn); }
+function boundary(fn) {
+  const m = SCREEN.get(fn); if (!m || crossing) return fn;
+  if (story.quest) return m.quest === story.quest ? fn : QUESTS[story.quest].end;
+  if (story.step && (m.quest || (m.step && m.step !== story.step))) return STEPS[story.step - 1].end;
+  return fn;
+}
+// remembered between visits so a child can carry on another day (storage may be unavailable)
+const SAVE_KEY = 'indicator-story-v3'; // v3: nine steps
+const saved = (() => {
+  try { const o = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); return { visited: o.visited || [], done: o.done || [], quests: o.quests || [], questsDone: o.questsDone || [], last: o.last || 0 }; }
+  catch { return { visited: [], done: [], quests: [], questsDone: [], last: 0 }; }
+})();
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)); } catch { /* fine without it */ } }
+function track(fn) {
+  const m = SCREEN.get(fn);
+  if (m) {
+    story.quest = m.quest || null; story.step = m.quest ? QUESTS[m.quest].from : m.step;
+    if (story.step && !story.quest && !saved.visited.includes(story.step)) saved.visited.push(story.step);
+    if (story.quest && !saved.quests.includes(story.quest)) saved.quests.push(story.quest);
+    if (m.end && story.quest && !saved.questsDone.includes(story.quest)) saved.questsDone.push(story.quest);
+    if (m.end && !story.quest && story.step && !saved.done.includes(story.step)) saved.done.push(story.step);
+    if (story.step && !story.quest) saved.last = story.step;
+    save(); setLab(!!story.quest);
+  }
+  updateHeader(); renderStepper();
+}
+function setLab(on) {
+  const was = document.body.classList.contains('lab');
+  document.body.classList.toggle('lab', on); $('#questbar').hidden = !on; setScenePalette(on);
+  if (was !== on) requestAnimationFrame(resize);
+}
+function updateHeader() {
+  const q = story.quest && QUESTS[story.quest], s = story.step && STEPS[story.step - 1];
+  $('#eyebrow').textContent = q ? `Side quest · from step ${q.from}` : s ? `Step ${story.step} of ${STEPS.length}${s.early ? ' · early version' : ''}` : '';
+  $('#title').textContent = q ? q.t : s ? s.t : story.oldTitle;
+  $('#where').textContent = q ? `Side quest from step ${q.from}` : s ? `Step ${story.step} · ${s.t}` : '';
+  if (q) { $('#quest-k').textContent = `Side quest // from step ${q.from}`; $('#quest-t').textContent = q.t; }
+}
+const FLASK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>`;
+function renderStepper() {
+  const out = [], n0 = story.step;
+  STEPS.forEach((s, i) => {
+    const n = i + 1, here = n === n0;
+    const cls = here ? (story.quest ? 'from' : 'now') : saved.done.includes(n) ? 'done' : saved.visited.includes(n) ? 'seen' : '';
+    const label = `Step ${n}: ${s.t}${here && !story.quest ? ' (you are here)' : ''}`;
+    let br = '';
+    Object.entries(QUESTS).filter(([, q]) => q.from === n).forEach(([id, q], k) => {
+      const locked = !saved.done.includes(n) && story.quest !== id;
+      const st = story.quest === id ? 'here' : saved.questsDone.includes(id) ? 'seen' : locked ? 'locked' : 'open';
+      const tip = locked ? `Side quest: ${q.t}. Finish step ${n} to open it.` : `Side quest: ${q.t}`;
+      br += `<button type="button" class="br k${k} ${st}" data-quest="${id}" title="${tip}" aria-label="${tip}"${locked ? ' aria-disabled="true"' : ''}><span class="bnode">${FLASK}</span></button>`;
+    });
+    out.push(`<div class="cell"><button type="button" class="st ${cls}" data-step="${n}" title="${n}. ${s.t}" aria-label="${label}"${here && !story.quest ? ' aria-current="step"' : ''}>${n}</button>${br}</div>`);
+    if (n < STEPS.length) out.push(`<span class="ln ${saved.visited.includes(n + 1) ? 'done' : ''}" aria-hidden="true"></span>`);
+  });
+  $('#stepper').innerHTML = out.join('');
+  document.documentElement.style.setProperty('--th', $('#top').offsetHeight + 'px');
+  $('#stepper .now, #stepper .here')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+$('#stepper').addEventListener('click', e => {
+  const st = e.target.closest('[data-step]'), br = e.target.closest('[data-quest]');
+  if (busy) return;
+  if (st) jumpTo(+st.dataset.step); else if (br && br.getAttribute('aria-disabled') !== 'true') enterQuest(br.dataset.quest);
+});
+function jumpTo(n) { closeBasics(); return goTo(STEPS[n - 1].fn); }
+function enterQuest(id) { closeBasics(); return goTo(QUESTS[id].fn); }
+// leaving a side quest always lands back on its step's end card, where the choice was made
+function exitQuest() { return goTo(STEPS[(QUESTS[story.quest]?.from || 1) - 1].end); }
+// the decision point at the end of a step: the takeaway, optional side quests, and the way on
+function endCard(n, { lead, bwa } = {}) {
+  const s = STEPS[n - 1];
+  predictTag('✓ Step complete'); $('#predict').classList.add('done');
+  if (lead) { say(lead); sub(s.sum); } else say(s.sum || '');
+  const qs = Object.entries(QUESTS).filter(([, q]) => q.from === n);
+  extras((bwa ? [].concat(bwa).map(bwaButton).join('') : '') + qs.map(([id, q]) => offer(id, q.ask)).join(''));
+  controls(n < STEPS.length ? [act(`On to step ${n + 1}`, 'arrow', () => jumpTo(n + 1))] : [act('Back to the start', 'replay', () => showCover())]);
+}
+const END_SCENE = {
+  7: () => ({ view: 'mol', mol: views.phenol, form: 'base', highways: true, inset: true, glass: LIQUID.pink })
+};
+function stepEnd(n) {
+  return async function () { stage((END_SCENE[n] || (() => ({ view: 'bench', glass: CABC.purple })))()); endCard(n); };
+}
+function questEnd(id) {
+  const q = QUESTS[id];
+  return async function () {
+    stage({ view: 'bench', glass: LIQUID.clear, solution: '' });
+    predictTag('✓ Side quest complete'); $('#predict').classList.add('done');
+    say(q.sum);
+    controls([act(`Back to step ${q.from}`, 'back', exitQuest)]);
+  };
+}
+$('#quest-exit').addEventListener('click', () => { if (!busy) exitQuest(); });
+// a side-quest offer card and "But what about…" buttons live in the panel's extra slot
+function extras(html) { $('#extra').innerHTML = html; }
+const offer = (id, prompt) => { const done = saved.questsDone.includes(id); return `<div class="offer"><div class="ic">${FLASK}</div><span class="k">Side quest · ${done ? 'done ✓' : 'optional'}</span><b>${prompt}</b>
+  <button type="button" class="ml-control ml-control--quest go-quest" data-quest="${id}">${FLASK}<span class="ml-button-label">${done ? 'Go again' : 'Go to the virtual lab'}</span></button></div>`; };
+const BWA = {
+  look: { q: 'Can you tell pH just by looking at any coloured liquid?', a: 'Nope! Liquids are red, blue or yellow for lots of reasons, like food colouring or fruit juice. An indicator is special because its colour changes when you add an acid or a base.' },
+  hplus: { q: 'Why do molecules sometimes give up H⁺ and sometimes give up electrons?', a: 'Giving up H⁺ means passing a proton along. That’s what acids, bases and pH are about. Giving up or sharing electrons is about bonding: how atoms link together or carry charge. Which one a molecule does depends on what it holds loosely.' },
+  gas: { q: 'Why are most gases colourless, and when are they not?', a: 'Nitrogen, oxygen and carbon dioxide don’t absorb any visible light, so light goes straight through. A few gases do: nitrogen dioxide is brownish red and chlorine is greenish yellow.' },
+  water: { q: 'What if a base goes into plain water, with no acid around?', a: 'It takes an H⁺ from a water molecule instead! Water can give H⁺ away as well as take it. The water molecule that loses its H⁺ becomes hydroxide, OH⁻. So acids in water make extra H₃O⁺, and bases in water make extra OH⁻. Even pure water does this a tiny bit to itself, making equal amounts of both, which is why it’s neutral.' },
+  seven: { q: 'Why don’t all indicators change at pH 7?', a: 'Each indicator molecule gives up its H⁺ more or less easily, so each one changes over its own range. Mix several and you get a universal indicator, with a rainbow across the whole scale.' }
+};
+const bwaButton = id => `<button type="button" class="bwa" data-bwa="${id}"><b>But what about…</b> ${BWA[id].q}</button>`;
+let bwaFrom = null;
+function openBwa(id, from) {
+  bwaFrom = from || document.activeElement; $('#bwa-q').textContent = BWA[id].q; $('#bwa-a').textContent = BWA[id].a;
+  $('#bwa').hidden = false; $('#bwa-close').focus();
+}
+function closeBwa() { if ($('#bwa').hidden) return; $('#bwa').hidden = true; bwaFrom?.focus?.({ preventScroll: true }); bwaFrom = null; }
+$('#bwa-close').addEventListener('click', closeBwa);
+$('#bwa').addEventListener('click', e => { if (e.target === $('#bwa')) closeBwa(); });
+$('#bwa').addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); $('#bwa-close').focus(); } });
+$('#explain').addEventListener('click', e => {
+  const b = e.target.closest('[data-bwa]'), q = e.target.closest('.go-quest'), basic = e.target.closest('[data-basic]');
+  if (b) openBwa(b.dataset.bwa, b); else if (q && !busy) enterQuest(q.dataset.quest); else if (basic) openBasics(basic.dataset.basic);
+});
+// Basics: short primers a child can open any time, plus the symbols key
+const FIG = {
+  atoms: `<svg class="fig" viewBox="0 0 300 170" aria-hidden="true"><g fill="none" stroke="#2c4566" stroke-width="1.5"><ellipse cx="150" cy="85" rx="120" ry="58"/><ellipse cx="150" cy="85" rx="70" ry="36"/></g>
+    <g stroke="#040b16" stroke-width="2"><circle cx="142" cy="80" r="11" fill="#e5483f"/><circle cx="158" cy="80" r="11" fill="#8a96a8"/><circle cx="150" cy="93" r="11" fill="#e5483f"/><circle cx="135" cy="94" r="11" fill="#8a96a8"/><circle cx="165" cy="94" r="11" fill="#e5483f"/><circle cx="150" cy="69" r="11" fill="#8a96a8"/></g>
+    <g fill="#fdfcfa" font-family="Baloo 2" font-size="12" font-weight="700" text-anchor="middle"><text x="142" y="84">+</text><text x="150" y="97">+</text><text x="165" y="98">+</text></g>
+    <g fill="#ffd84a" stroke="#040b16" stroke-width="2"><circle cx="80" cy="85" r="7"/><circle cx="220" cy="85" r="7"/><circle cx="150" cy="27" r="7"/><circle cx="150" cy="143" r="7"/><circle cx="180" cy="60" r="7"/><circle cx="120" cy="110" r="7"/></g></svg>`,
+  molecules: `<svg class="fig" viewBox="0 0 300 160" aria-hidden="true"><g stroke="#040b16" stroke-width="2"><path d="M150 70 95 115M150 70l55 45" stroke="#ddd6c6" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="150" cy="70" r="30" fill="#e5483f"/><circle cx="95" cy="115" r="19" fill="#f4f1ea"/><circle cx="205" cy="115" r="19" fill="#f4f1ea"/></g>
+    <text x="150" y="79" text-anchor="middle" font-family="Baloo 2" font-size="24" font-weight="700" fill="#fdfcfa">O</text>
+    <g fill="#ffd84a" stroke="#040b16" stroke-width="2"><circle cx="118" cy="88" r="5"/><circle cx="127" cy="98" r="5"/><circle cx="173" cy="98" r="5"/><circle cx="182" cy="88" r="5"/><circle cx="140" cy="31" r="5"/><circle cx="160" cy="31" r="5"/></g></svg>`,
+  hplus: `<svg class="fig" viewBox="0 0 300 140" aria-hidden="true"><circle cx="70" cy="70" r="46" fill="none" stroke="#2c4566" stroke-width="1.5"/>
+    <circle cx="70" cy="70" r="13" fill="#e5483f" stroke="#040b16" stroke-width="2"/><text x="70" y="75" text-anchor="middle" font-family="Baloo 2" font-size="15" font-weight="700" fill="#fdfcfa">+</text>
+    <circle cx="116" cy="70" r="7" fill="#ffd84a" stroke="#040b16" stroke-width="2"/>
+    <path d="M140 70h40m-10-9 10 9-10 9" fill="none" stroke="#9fb2c9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="232" cy="70" r="13" fill="#e5483f" stroke="#040b16" stroke-width="2"/><text x="232" y="75" text-anchor="middle" font-family="Baloo 2" font-size="15" font-weight="700" fill="#fdfcfa">+</text>
+    <text x="70" y="134" text-anchor="middle" font-family="Baloo 2" font-size="15" fill="#9fb2c9">hydrogen atom</text><text x="232" y="134" text-anchor="middle" font-family="Baloo 2" font-size="15" fill="#9fb2c9">H⁺: just a proton</text></svg>`
+};
+const BASICS = [
+  { id: 'atoms', tab: 'Atoms', h: 'Atoms, protons and electrons', p: ['Everything is made of tiny atoms. In the middle are protons, with a plus charge, and usually neutrons. Much lighter electrons, with a minus charge, move around the outside.', 'The number of protons decides which element an atom is. Moving electrons or H⁺ around changes an atom’s charge and how it behaves.'] },
+  { id: 'molecules', tab: 'Molecules', h: 'How molecules form', p: ['When atoms join, they make a molecule. They hold together by sharing pairs of electrons. Each shared pair is a bond, and the bonds hold the molecule in its 3D shape.', 'This is water: one oxygen sharing a pair with each of two hydrogens. The oxygen also keeps two spare pairs of its own.'] },
+  { id: 'hplus', tab: 'H⁺', h: 'What is H⁺ anyway?', p: ['A hydrogen atom is just one proton and one electron. Take the electron away and what’s left is H⁺: a single proton with a plus charge.', 'Acids give H⁺ away. Bases grab it. That swap is what this whole story is about.'] },
+  { id: 'symbols', tab: 'Symbols', h: 'What the symbols mean', key: true }
+];
+let basicsFrom = null;
+function openBasics(id = 'atoms') {
+  const B = $('#basics'); if (B.hidden) basicsFrom = document.activeElement;
+  B.querySelector('.btabs').innerHTML = BASICS.map(b => `<button type="button" class="btab" role="tab" data-b="${b.id}" aria-selected="${b.id === id}">${b.tab}</button>`).join('');
+  const b = BASICS.find(x => x.id === id) || BASICS[0];
+  $('#basics-body').innerHTML = `<h3>${b.h}</h3>` + (b.key ? KEY_HTML : (FIG[b.id] || '') + b.p.map(t => `<p>${t}</p>`).join(''));
+  B.hidden = false; $('#basics-btn').setAttribute('aria-expanded', 'true');
+  B.querySelector(`[data-b="${b.id}"]`).focus({ preventScroll: true });
+}
+function closeBasics() {
+  const B = $('#basics'); if (B.hidden) return; B.hidden = true; $('#basics-btn').setAttribute('aria-expanded', 'false');
+  if (basicsFrom && document.contains(basicsFrom)) basicsFrom.focus({ preventScroll: true }); basicsFrom = null;
+}
+$('#basics-btn').addEventListener('click', () => $('#basics').hidden ? openBasics() : closeBasics());
+$('#basics-close').addEventListener('click', closeBasics);
+$('#basics').addEventListener('click', e => { const t = e.target.closest('[data-b]'); if (t) openBasics(t.dataset.b); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#bwa').hidden) closeBwa(); else if (!$('#basics').hidden) closeBasics(); });
+// phones: the text panel is a bottom sheet; drag its handle to see more of the scene
+let sheetFrac = .44, sheetNeed = 0;
+function sizeSheet() {
+  const base = clamp(sheetFrac, .22, .74) * innerHeight, px = Math.max(base, Math.min(sheetNeed, .6 * innerHeight));
+  document.documentElement.style.setProperty('--sh', NARROW() ? Math.round(px) + 'px' : '0px');
+}
+// grow the sheet so the answers and buttons fit without scrolling
+function fitSheet() {
+  if (!NARROW() || document.body.classList.contains('question-cover-open')) return;
+  const el = $('#explain'), h0 = el.offsetHeight; el.style.height = 'auto'; const need = el.scrollHeight + 2; el.style.height = '';
+  if (Math.abs(need - sheetNeed) < 4) return; sheetNeed = need; sizeSheet();
+  if (el.offsetHeight !== h0) { resize(); if (packets.on) placePalette(); refit(.35); }
+}
+{ let raf = 0; new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fitSheet); }).observe($('#explain'), { childList: true, subtree: true, characterData: true }); }
+{
+  const grip = $('#grip'); let drag = null;
+  grip.addEventListener('pointerdown', e => { drag = { y: e.clientY, f: sheetFrac, moved: false }; grip.setPointerCapture(e.pointerId); });
+  grip.addEventListener('pointermove', e => {
+    if (!drag) return; const dy = e.clientY - drag.y; if (Math.abs(dy) > 4) drag.moved = true;
+    if (drag.moved) { sheetFrac = clamp(drag.f - dy / innerHeight, .22, .74); sheetNeed = 0; sizeSheet(); resize(); }
+  });
+  grip.addEventListener('pointerup', () => { if (drag && !drag.moved) { sheetFrac = sheetFrac > .34 ? .26 : .44; sheetNeed = 0; sizeSheet(); resize(); } if (drag) refit(.3); drag = null; });
+  grip.addEventListener('pointercancel', () => { drag = null; });
+}
+// steps not built yet in this preview
+function soon(n) {
+  const f = async function () {
+    stage({ view: 'bench', glass: CABC.purple, dress: 'kitchen', showBottles: false, solution: '' });
+    say(`Step ${n} isn’t built yet in this preview.`);
+    sub('Jump to another step with the step bar at the top.');
+    controls(n < STEPS.length ? [act(`On to step ${n + 1}`, 'arrow', () => jumpTo(n + 1))] : []);
+  };
+  f.isSoon = true; return f;
+}
+async function welcomeBack() {
+  const n = clamp(saved.last, 1, STEPS.length);
+  stage({ view: 'bench', glass: CABC.purple, dress: 'kitchen', mystery: true, showBottles: true, solution: '' });
+  say(`Welcome back! Last time you got to step ${n}, “${STEPS[n - 1].t}”.`);
+  controls([{ label: 'Start from step 1', icon: 'replay', onClick: () => goTo(s1a) }, act(`Carry on from step ${n}`, 'arrow', () => jumpTo(n))]);
+}
+
+// ═════ Step 1: the mystery liquid ═════
+// Red cabbage juice, though the child doesn't know that yet: the cabbage on the bench is hidden.
+// Explore first, drop by drop: each tap moves the colour one notch. Lemon juice can only make it so pink,
+// baking soda only so blue, and baking soda passes back through purple (with a fizz) on the way.
+// One prediction, once there's a pattern to reason from: the first time the colour heads back towards purple.
+const CABC = { purple: '#55288c', pink: '#c8145e', blue: '#1c55c4' };
+const NOTCH = ['#b80f4c', CABC.pink, '#8a2384', CABC.purple, '#3a3aa6', CABC.blue, '#1d7f92'];
+const guessLine = (opts, v) => { const o = opts.find(x => x.value === v); return o ? `Your guess: <b>${o.label.toLowerCase()}</b>` : ''; };
+const s1 = { lvl: 3, seen: new Set([3]), p: null, dir: 0, told: false };
+const S1_BACK = { soda: [{ value: 'stop', label: 'It goes back to purple, then stops changing' }, { value: 'on', label: 'It goes back to purple, then turns a new colour' }, { value: 'same', label: 'It goes pinker again' }],
+  lemon: [{ value: 'stop', label: 'It goes back to purple, then stops changing' }, { value: 'on', label: 'It goes back to purple, then turns a new colour' }, { value: 'same', label: 'It goes bluer again' }] };
+function showStrip() {
+  // where the colour is: lemon juice pushes left, baking soda pushes right; a box fills in once you've seen that colour
+  const el = $('#phbar'); el.hidden = false; el.classList.add('strip');
+  el.innerHTML = `<div class="phcells s7" aria-label="How far the colour has moved">${NOTCH.map((c, i) => `<span class="phc${s1.seen.has(i) ? ' on' : ''}${i === s1.lvl ? ' here' : ''}${i === 3 ? ' mid' : ''}" style="--c:${c}"></span>`).join('')}</div>
+    <div class="phends" aria-hidden="true"><span>← lemon juice</span><span>where it started</span><span>baking soda →</span></div>`;
+}
+// a fizz of bubbles rising in a glass (baking soda meeting an acid makes carbon dioxide gas)
+async function fizzUp(glass = mainGlass, n = 16) {
+  const g = glass.g, s = g.scale.x, ms = [];
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTex, transparent: true, depthWrite: false })); m.renderOrder = 7;
+    m.scale.setScalar((.1 + Math.random() * .12) * s); m.userData = { x: (Math.random() - .5) * 1.4 * s, z: .3 + Math.random() * .5, d: Math.random() * .5 };
+    bench.add(m); ms.push(m);
+  }
+  await tween(1.6, t => ms.forEach(m => { const k = clamp((t * 1.6 - m.userData.d), 0, 1); m.visible = k > 0 && k < 1; m.position.set(g.position.x + m.userData.x, (.3 + k * 1.5) * s, m.userData.z); }));
+  ms.forEach(m => bench.remove(m));
+}
+async function s1a() {
+  Object.assign(s1, { lvl: 3, seen: new Set([3]), p: null, dir: 0, told: false, asking: false });
+  let done = false;
+  const opts = () => S1_BACK[s1.dir < 0 ? 'lemon' : 'soda'];
+  const arm = () => {
+    setBottles({ acid: () => add(-1), base: () => add(1) });
+    const both = [...s1.seen].some(i => i < 3) && [...s1.seen].some(i => i > 3);
+    controls([{ label: 'Add lemon juice', icon: 'acid', onClick: () => add(-1) }, { label: 'Add baking soda', icon: 'base', onClick: () => add(1) },
+      ...(both && s1.p ? [act('I’ve seen enough', 'check', () => go(s1e))] : [])]);
+  };
+  const add = async d => {
+    if (busy || s1.asking) return;
+    const from = s1.lvl, to = clamp(from + d, 0, 6);
+    setBottles({}, true); controls([]); sub(''); if (s1.told || !s1.p) { $('#choices').innerHTML = ''; }
+    const fizzy = d > 0 && from < 3;
+    await Promise.all([addToGlass(d < 0 ? 'acid' : 'base', NOTCH[to]), fizzy ? sleep(.9).then(() => fizzUp()) : null]);
+    s1.lvl = to; s1.seen.add(to); showStrip();
+    // the first time it heads back towards purple: predict what happens if you keep going
+    if (!s1.p && from !== 3 && Math.sign(3 - from) === d) {
+      s1.dir = d; s1.asking = true; busy = false;
+      return predict({ tag: 'Predict', lead: (fizzy ? 'Fizz! ' : '') + (d > 0 ? 'A little less pink.' : 'A little less blue.'),
+        q: `What will happen if we keep adding ${d > 0 ? 'baking soda' : 'lemon juice'}?`, options: opts(), onPick: v => {
+          s1.p = v; s1.asking = false; say(`Let’s find out. Keep adding ${d > 0 ? 'baking soda' : 'lemon juice'}.`); sub(guessLine(opts(), v)); arm();
+        } });
+    }
+    let t;
+    if (from === to) t = d < 0 ? 'Nothing more happened: that’s as pink as lemon juice can make it. Try the other bottle.' : 'Nothing more happened: that’s as blue as baking soda can make it. Try the other bottle.';
+    else if (to === 3) t = (fizzy ? 'Fizz! ' : '') + 'Back to purple, just like it started!';
+    else if (s1.p && !s1.told && Math.sign(to - 3) === s1.dir) {
+      s1.told = true; showPrediction(opts(), s1.p, 'on');
+      t = { on: 'You called it! It went back to purple, then kept going to a new colour.', stop: 'It didn’t stop at purple: it kept going to a new colour!', same: `Not ${s1.dir > 0 ? 'pinker' : 'bluer'}: it went past purple to a new colour!` }[s1.p];
+    } else if (to < 3) t = (fizzy ? 'Fizz! ' : '') + (d > 0 ? 'Less pink.' : ['Even pinker!', 'Pinker!', 'It’s changing colour: a little pink!'][to]);
+    else t = d < 0 ? 'Less blue.' : ['', '', '', '', 'It’s changing colour: a little blue!', 'Bluer!', 'Blue-green!'][to];
+    if (s1.p && !s1.told && to !== 3 && from !== to) t += ` Keep adding ${s1.dir > 0 ? 'baking soda' : 'lemon juice'}.`;
+    say(t); arm();
+    if (s1.told && !done && [...s1.seen].some(i => i < 3) && [...s1.seen].some(i => i > 3)) { done = true; sub('Switch it back and forth as much as you like.'); }
+  };
+  await stage({ view: 'bench', glass: NOTCH[3], dress: 'kitchen', mystery: true, showBottles: true, solution: '' });
+  showStrip();
+  say('Here’s a glass of mystery liquid. What does it do? Tap a bottle to add a few drops.');
+  arm();
+}
+async function s1e() {
+  await stage({ view: 'bench', glass: NOTCH[s1.lvl] || CABC.purple, dress: 'kitchen', mystery: true, showBottles: true, solution: '' });
+  showStrip();
+  endCard(1);
+}
+
+// ═════ Step 2: what's in the glass? ═════
+// Make the juice: chop a red cabbage, add hot water, watch the purple come out. It matches the mystery liquid.
+const jg = mainGlass; // the glass the juice is made in
+const jgLiq = jg.g.children.find(m => m.geometry?.parameters?.height === 1.7);
+const chunks = new THREE.Group(); bench.add(chunks); chunks.visible = false;
+for (let i = 0; i < 9; i++) { const m = outline(new THREE.Mesh(new THREE.BoxGeometry(.32, .14, .26), toon(i % 2 ? '#9a56b4' : '#6d3487')), 1.08); m.rotation.set(Math.random(), Math.random() * 3, Math.random()); chunks.add(m); }
+// artwork for the cabbage and the bowl of chopped cabbage, when the picture has been supplied
+const cabArt = artCutout('cabbage', 1.75, benchCab), bowlArt = artCutout('bowl', 1.5, bench);
+if (cabArt) { cabArt.position.y = -.72; benchCab.children.forEach(m => { if (m !== cabArt) m.visible = false; }); }
+if (bowlArt) bowlArt.visible = false;
+// the lamp picture replaces the drawn lamp; its lens sits where the light beam starts
+{ const art = artCutout('lamp', 1.5, lamp); if (art) { art.position.set(.1, 0, .2); lamp.children.forEach(m => { if (m !== art) m.visible = false; }); } }
+// shelf artwork: any supplied picture replaces the drawn shelf bottles
+{
+  const shelf = [['beaker', 1.55, -4.7], ['flask', 1.85, -2.6], ['tubes', 1.55, -.3]].map(([look, h, x]) => { const m = artCutout(look, h, bench); if (m) m.position.set(x, 3.71, -3.25); return m; });
+  if (shelf.some(Boolean)) shelfProps.forEach(m => { m.visible = false; });
+}
+function showBowl(on, k = 1) {
+  if (!bowlArt) return; bowlArt.visible = on; bowlArt.position.set(benchCab.position.x, 0, benchCab.position.z + .2);
+  const t = bowlArt.material.map.userData; bowlArt.scale.set(1.5 * t.aspect * k, 1.5 * k, 1);
+}
+function placeChunks(k = 1) {
+  // k: 0 = on the cabbage, 1 = settled at the bottom of the new glass
+  const x = jg.g.position.x;
+  chunks.children.forEach((m, i) => { const a = i * 2.4, r = .25 + (i % 3) * .18; const sx = benchCab.position.x - .3, sy = 1.2;
+    m.position.set(lerp(sx + Math.cos(a) * .3, x + Math.cos(a) * r, k), lerp(sy, .24 + (i % 2) * .12, k) + Math.sin(k * Math.PI) * 1.2, lerp(-.6, Math.sin(a) * r, k)); });
+}
+async function s2a() {
+  // one glass: the child makes the juice in it, then finds out it's the mystery liquid
+  const steps = { chop: false };
+  const st = stage({ view: 'bench', glass: null, dress: 'kitchen', showBottles: false, solution: '', cabbage: true });
+  jg.g.position.x = -.9; benchCab.position.set(2.6, .7, -.4); setBottles({}, false);
+  await st;
+  say('So what is the mystery liquid? Let’s make some ourselves. Tap the red cabbage to chop it up.');
+  const chop = async () => {
+    if (busy || steps.chop) return; steps.chop = true; busy = true; benchTap = null; controls([]);
+    if (bowlArt) {
+      await tween(.35, t => benchCab.scale.setScalar(1 - ease(t))); benchCab.visible = false;
+      await tween(.35, t => showBowl(true, .01 + ease(t)));
+    } else await tween(.5, t => benchCab.scale.setScalar(1 - .45 * ease(t)));
+    chunks.visible = true; placeChunks(0);
+    await tween(.9, t => placeChunks(ease(t)));
+    busy = false; say('Chop, chop! Now pour in some hot water.');
+    controls([act('Pour in hot water', 'acid', water)]);
+  };
+  const water = async () => {
+    if (busy) return; busy = true; controls([]);
+    jg.set(LIQUID.clear); const liq = jgLiq;
+    if (liq) { await tween(.8, t => { liq.scale.y = .05 + .95 * ease(t); liq.position.y = .1 + .9 * ease(t); }); }
+    busy = false; say('Now let it soak for a while.');
+    controls([act('Let it soak', 'replay', soak)]);
+  };
+  const soak = async () => {
+    if (busy) return; busy = true; controls([]); say('The colour is coming out of the cabbage…');
+    await fadeGlass(CABC.purple, 2.6, jg); busy = false;
+    say('Purple! Does this colour look familiar?');
+    controls([act('What is the mystery liquid?', 'question', reveal)]);
+  };
+  const reveal = async () => {
+    busy = true; controls([]);
+    setSolution('Red cabbage juice');
+    await tween(.5, t => { const k = ease(t); glassLabel.scale.set(2.6 * k, .69 * k, 1); });
+    busy = false; go(s2b);
+  };
+  benchTap = (x, y) => { if (steps.chop) return; const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera); if (ray.intersectObject(benchCab, true).length) chop(); };
+  controls([act('Chop the cabbage', 'leaf', chop)]);
+}
+async function s2b() {
+  const st = stage({ view: 'bench', glass: CABC.purple, dress: 'kitchen', showBottles: false, solution: 'Red cabbage juice', cabbage: true });
+  jg.g.position.x = -.9; benchCab.position.set(2.6, .7, -.4); benchCab.scale.setScalar(.55); chunks.visible = true; placeChunks(1);
+  if (bowlArt) { benchCab.visible = false; showBowl(true); }
+  await st;
+  endCard(2, { lead: 'It’s the same purple as the mystery liquid, because the mystery liquid was red cabbage juice all along! Lemon juice is an acid and baking soda is a base.', bwa: 'look' });
+}
+
+// ═════ Step 4: acid, base or not sure? ═════
+// Predict first by sorting, then test every item with red cabbage juice.
+const I4 = (body) => `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="#040b16" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
+const SORT_ITEMS = [
+  { id: 'lemon', name: 'Lemon juice', truth: 'acid', hex: '#d01a5e', ic: I4('<ellipse cx="20" cy="21" rx="13" ry="10" fill="#f3cf1c"/><path d="M33 21l3-1M7 21l-3 1" fill="none" stroke="#f3cf1c" stroke-width="2.5"/><path d="M14 18q6-4 12 0" fill="none" stroke="#c99b06"/>') },
+  { id: 'vinegar', name: 'Vinegar', truth: 'acid', hex: '#c8145e', ic: I4('<path d="M16 6h8v5l3 5v18a2 2 0 0 1-2 2H15a2 2 0 0 1-2-2V16l3-5Z" fill="#d9c58e"/><rect x="15" y="20" width="10" height="8" rx="1.5" fill="#fdfcfa"/><rect x="16" y="3" width="8" height="4" rx="1" fill="#7a4a2a"/>') },
+  { id: 'fizzy', name: 'Fizzy drink', truth: 'acid', hex: '#a3287a', ic: I4('<path d="M12 9h16l-1 25a2 2 0 0 1-2 2H15a2 2 0 0 1-2-2Z" fill="#e0322b"/><path d="M13 9l1-3h12l1 3" fill="#c9ced6"/><g fill="none" stroke="#fdfcfa"><circle cx="18" cy="20" r="1.6"/><circle cx="23" cy="25" r="1.2"/><circle cx="19" cy="29" r="1"/></g>') },
+  { id: 'water', name: 'Tap water', truth: 'neutral', hex: CABC.purple, ic: I4('<path d="M20 5s-10 12-10 19a10 10 0 0 0 20 0C30 17 20 5 20 5Z" fill="#6fb7e8"/><path d="M15 25a5 5 0 0 0 4 5" fill="none" stroke="#fdfcfa"/>') },
+  { id: 'soda', name: 'Baking soda', truth: 'base', hex: CABC.blue, ic: I4('<path d="M9 13l11-6 11 6v19l-11 5-11-5Z" fill="#fdfcfa"/><path d="M9 13l11 5 11-5M20 18v19" fill="none"/><path d="M11 22l7 3.2v5L11 27Z" fill="#e0322b" stroke="none"/>') },
+  { id: 'soap', name: 'Soap', truth: 'base', hex: '#20806a', ic: I4('<path d="M13 16h14v18a2 2 0 0 1-2 2H15a2 2 0 0 1-2-2Z" fill="#6ad1b0"/><path d="M18 16v-5h4v5M22 11h7v3" fill="#c9ced6"/><path d="M16 22h8" fill="none" stroke="#fdfcfa"/>') },
+  { id: 'egg', name: 'Egg white', truth: 'base', hex: '#2a78a8', ic: I4('<path d="M20 5c-7 0-11 11-11 18a11 11 0 0 0 22 0C31 16 27 5 20 5Z" fill="#fdfcfa"/><path d="M14 23a6 6 0 0 0 4 6" fill="none" stroke="#c9ced6"/>') }
+];
+SORT_ITEMS.push(
+  { id: 'coffee', name: 'Black coffee', truth: 'acid', hex: '#7c2a8e', ic: I4('<path d="M9 13h18v13a6 6 0 0 1-6 6h-6a6 6 0 0 1-6-6Z" fill="#fdfcfa"/><path d="M27 16h3a3 3 0 0 1 0 6h-3" fill="none"/><ellipse cx="18" cy="13.6" rx="8.2" ry="1.8" fill="#4a2c1a"/><path d="M14 9c0-2 2-2 2-4M20 9c0-2 2-2 2-4" fill="none" stroke="#9fb2c9"/>') },
+  { id: 'salt', name: 'Salt water', truth: 'neutral', hex: CABC.purple, ic: I4('<path d="M10 7h20l-2 27a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2Z" fill="#e8f4fb"/><path d="M11.1 18h17.8l-1.3 16a2 2 0 0 1-2 2H14.4a2 2 0 0 1-2-2Z" fill="#9fd0ee"/><g fill="#fdfcfa" stroke-width="1"><rect x="15.5" y="27" width="3" height="3"/><rect x="21" y="30" width="3" height="3"/><rect x="23" y="23.5" width="2.6" height="2.6"/></g>') },
+  { id: 'magnesia', name: 'Milk of magnesia', truth: 'base', hex: '#1f8f86', ic: I4('<path d="M15 6h10v5l3 4v19a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2V15l3-4Z" fill="#3f7fd6"/><rect x="14.5" y="2.5" width="11" height="4.5" rx="1" fill="#fdfcfa"/><rect x="14.5" y="19" width="11" height="10" rx="1.5" fill="#fdfcfa"/><path d="M17 24h6" fill="none" stroke="#3f7fd6"/>') }
+);
+// cards you're not sure about just stay in the tray
+const BINS = [{ id: 'acid', label: 'Acid' }, { id: 'neutral', label: 'Neutral' }, { id: 'base', label: 'Base' }];
+const s4 = { place: {} };
+function cardHTML(it, extra = '') { return `<button type="button" class="sc" data-item="${it.id}" aria-pressed="false">${it.ic}<span>${it.name}</span>${extra}</button>`; }
+function showSort(html) {
+  const el = $('#sort'); el.innerHTML = html; el.hidden = false;
+  if (NARROW() && sheetFrac > .36) { s4.sheet = sheetFrac; sheetFrac = .34; sizeSheet(); resize(); }
+}
+function hideSort() {
+  $('#sort').hidden = true; $('#sort').innerHTML = '';
+  if (s4.sheet) { sheetFrac = s4.sheet; s4.sheet = null; sizeSheet(); resize(); }
+}
+async function s4a() {
+  s4.place = {};
+  stage({ view: 'bench', glass: CABC.purple, dress: 'kitchen', showBottles: false, solution: 'Red cabbage juice' });
+  predictTag('Predict first');
+  say('Lemon juice is an acid and baking soda is a base. What about these? Sort them into acid, neutral or base.');
+  sub('Drag a card into a box, or tap a card and then a box. Not sure? Just leave it where it is.');
+  showSort(`<div class="tray" data-bin="tray" aria-label="Cards to sort">${shuffle(SORT_ITEMS).map(it => cardHTML(it)).join('')}</div>
+    <div class="bins">${BINS.map(b => `<section class="bin" data-bin="${b.id}"><button type="button" class="binh" data-bin="${b.id}">${b.label}</button><div class="binlist"></div></section>`).join('')}</div>`);
+  const root = $('#sort'); let sel = null, drag = null;
+  const select = c => { sel = sel === c ? null : c; root.querySelectorAll('.sc').forEach(x => x.setAttribute('aria-pressed', String(x === sel))); root.classList.toggle('picking', !!sel); };
+  const placeIn = (c, bin) => {
+    const zone = bin === 'tray' ? root.querySelector('.tray') : root.querySelector(`.bin[data-bin="${bin}"] .binlist`);
+    zone.append(c); if (bin === 'tray') delete s4.place[c.dataset.item]; else s4.place[c.dataset.item] = bin;
+    select(null); c.focus({ preventScroll: true });
+    const left = root.querySelectorAll('.tray .sc').length, placed = SORT_ITEMS.length - left;
+    controls(placed ? [act('Test them with red cabbage juice', 'flask', () => go(s4b))] : []);
+    if (!left) { say('All sorted! Now let’s test them.'); sub('You can still move a card if you change your mind.'); }
+    else if (placed === 1) sub('Sort as many as you like, then test them. Any left at the top count as “not sure”.');
+  };
+  root.addEventListener('click', e => {
+    if (drag?.moved) return;
+    const c = e.target.closest('.sc'); if (c) return select(c);
+    const b = e.target.closest('[data-bin]'); if (b && sel) placeIn(sel, b.dataset.bin);
+  });
+  root.addEventListener('pointerdown', e => {
+    const c = e.target.closest('.sc'); if (!c) return;
+    const r = c.getBoundingClientRect(); drag = { c, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
+    c.setPointerCapture(e.pointerId);
+  });
+  root.addEventListener('pointermove', e => {
+    if (!drag) return; const { c } = drag;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
+    if (!drag.moved) { drag.moved = true; c.classList.add('dragging'); }
+    c.style.translate = `${e.clientX - drag.x}px ${e.clientY - drag.y}px`;
+    c.style.visibility = 'hidden'; const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-bin]'); c.style.visibility = '';
+    root.querySelectorAll('.hot').forEach(x => x.classList.remove('hot'));
+    under?.closest('.bin, .tray')?.classList.add('hot'); drag.over = under?.dataset.bin;
+  });
+  const end = () => {
+    if (!drag) return; const { c, moved, over } = drag;
+    c.style.translate = ''; c.classList.remove('dragging'); root.querySelectorAll('.hot').forEach(x => x.classList.remove('hot'));
+    if (moved && over) placeIn(c, over);
+    setTimeout(() => { drag = null; }, 0);
+  };
+  root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
+}
+async function s4b() {
+  stage({ view: 'bench', glass: CABC.purple, dress: 'kitchen', showBottles: false, solution: 'Red cabbage juice' });
+  const GROUPS = [{ id: 'acid', label: 'Acid', note: 'turns it pink' }, { id: 'neutral', label: 'Neutral', note: 'stays purple' }, { id: 'base', label: 'Base', note: 'turns it blue or green' }];
+  const sure = SORT_ITEMS.filter(it => s4.place[it.id]);
+  const right = sure.filter(it => s4.place[it.id] === it.truth).length;
+  let k = 0;
+  showSort(`<div class="bins result">${GROUPS.map(g => `<section class="bin"><div class="binh">${g.label}<small>${g.note}</small></div><div class="binlist">${SORT_ITEMS.filter(it => it.truth === g.id).map(it => {
+    const said = s4.place[it.id], ok = said === it.truth, mark = !said ? 'you weren’t sure' : ok ? '✓ you said ' + said : 'you said ' + said;
+    return `<div class="sc tested ${ok ? 'ok' : said ? 'off' : ''}" style="--d:${(k++) * .18}s">${it.ic}<span>${it.name}<em>${mark}</em></span><i class="mini" style="--c:${it.hex}" aria-hidden="true"></i></div>`;
+  }).join('')}</div></section>`).join('')}</div>`);
+  const lead = !sure.length ? 'Now you know! The cabbage juice sorted them for us.' : right === sure.length ? `All ${right} you were sure about were right!` : `You got ${right} of the ${sure.length} you were sure about.`;
+  endCard(3, { lead: lead + ' Water and salt water are neutral: the cabbage juice stays purple.' });
+}
+
+// ═════ Step 5: what acids and bases really are ═════
+// Zoom into a simple acid in water. Predict (by tapping) where its H⁺ will land, then see a base grab one.
+const s5 = { tap: null };
+const HCL_SOLN = 'Hydrochloric acid';
+const hclStage = (form, extra = {}) => stage({ view: 'mol', mol: views.hcl, form, pairs: true, inset: true, glass: LIQUID.clear, solution: HCL_SOLN, ...extra });
+async function s5a() {
+  stage({ view: 'bench', glass: LIQUID.clear, showBottles: false, solution: HCL_SOLN });
+  say('Lemon juice is an acid. But what does an acid actually do? Lemon’s acid is a big molecule, so let’s zoom into a simpler acid mixed with water, about ten million times.');
+  controls([act('Zoom in', 'zoom', async () => {
+    controls([]); say('Zooming in…');
+    resetMol(views.hcl, 'apart'); await zoomDive(views.hcl, { pairs: true });
+    go(s5b);
+  })]);
+}
+async function s5b() {
+  await hclStage('apart');
+  say('Each ball is an atom: green is chlorine, white is hydrogen and red is oxygen. Each stick is a bond: two atoms sharing a pair of electrons. Electrons are far too small to see, so we draw them as yellow dots, two for each pair. Drag to turn the molecules. Pinch or scroll to zoom, and hold the space bar (or use two fingers) to move them around.');
+  controls([next('Got it', s5c, 'check')]);
+}
+async function s5c() {
+  const v = views.hcl; await hclStage('apart');
+  predictTag('Predict first');
+  say('On the left is hydrogen chloride, an acid. It’s about to give its hydrogen away to the water on the right. Where on the water will the H<sup>+</sup> land? Tap the spot.');
+  const water = ['Ow', 'Hw1', 'Hw2', 'pair:wl1', 'pair:wl2', 'pair:w1', 'pair:w2'], acid = ['Cl', 'H1', 'pair:pHCl', 'pair:c1', 'pair:c2', 'pair:c3'];
+  startPick([...water, ...acid], async id => {
+    if (acid.includes(id)) { say('That’s part of the acid. Tap somewhere on the water molecule, on the right.'); return; }
+    endPick(); s5.tap = id.startsWith('pair:wl') || id === 'Ow' ? 'pair' : id.startsWith('pair:') ? 'bond' : 'h';
+    v.setHalos([id.startsWith('pair:') ? 'Ow' : id], '#ffd84a');
+    predictTag('Your guess is in'); controls([]); say('Let’s watch.');
+    await sleep(.6); v.setHalos([]);
+    say('The molecules drift closer. The acid’s hydrogen points at the water…');
+    await v.morph('near', 1.8);
+    say('…the old bond stretches while a new one forms…');
+    await v.morph('stretch', 1.8); await v.morph('after', 1.4);
+    say('…and it snaps!');
+    await v.morph('separated', 1.4);
+    go(s5d);
+  }, 'Molecule model. Use arrow keys to move between atoms and electron pairs, and Enter to choose one.');
+}
+async function s5d() {
+  await hclStage('separated', { halos: ['Ow'] });
+  const lead = { pair: 'You got it! It landed on one of water’s spare pairs: two electrons the oxygen wasn’t sharing with anything.',
+    bond: 'Close: it landed on the oxygen, but on a spare pair, not the pairs already holding hydrogens.',
+    h: 'Not on a hydrogen: it landed on one of the oxygen’s spare pairs, two electrons it wasn’t sharing.' }[s5.tap] || 'It landed on one of water’s spare pairs.';
+  say(lead + ' Water became hydronium, H<sub>3</sub>O<sup>+</sup>. Chlorine kept both electrons from the old bond and became a chloride ion.');
+  sub('That’s what makes something an acid: it gives away H<sup>+</sup>.');
+  extras('<button type="button" class="bwa" data-basic="hplus"><b>Basics</b> What is H⁺ anyway?</button>');
+  controls([next('Now a base', s5e)]);
+}
+async function s5e() {
+  const v = views.amm;
+  await stage({ view: 'mol', mol: v, form: 'apart', pairs: true, inset: true, glass: LIQUID.clear, solution: 'Acid and base in water' });
+  predictTag('Predict');
+  say('Here’s the hydronium again, next to ammonia, a base like baking soda. Which of ammonia’s electrons will grab the H<sup>+</sup>? Tap those yellow dots.');
+  const pairs = ['nl', 'n1', 'n2', 'n3'].map(id => 'pair:' + id);
+  controls([{ label: 'Hint', icon: 'hint', onClick: () => { v.setHalos(['N']); say('Three pairs are busy holding hydrogens. Look for the pair that sits on the nitrogen by itself.'); } }]);
+  startPick([...pairs, 'N', 'Hn1', 'Hn2', 'Hn3'], id => {
+    if (id === 'pair:nl') {
+      endPick(); v.setHalos(['N'], '#7dff9b'); controls([]);
+      say('Yes! That’s nitrogen’s spare pair, free to reach out. Watch…');
+      (async () => { await sleep(.8); v.setHalos([]); await v.morph('near', 1.6); await v.morph('after', 1.4); await v.morph('separated', 1.4); go(s5f); })();
+    } else if (id.startsWith('pair:')) say('Those electrons are already busy holding a hydrogen. Find the pair that isn’t holding anything.');
+    else say('Tap the electrons themselves: the yellow dots. Which pair isn’t holding a hydrogen?');
+  });
+}
+async function s5f() {
+  await stage({ view: 'mol', mol: views.amm, form: 'separated', pairs: true, inset: true, glass: LIQUID.clear, solution: 'Acid and base in water' });
+  endCard(4, { lead: 'Caught! Ammonia grabbed the H⁺ with its spare pair and became ammonium.', bwa: ['water', 'hplus'] });
+}
+
+// ═════ Step 6: acids and bases reshape the indicator ═════
+// Zoom into the red cabbage juice. Only the forms the child has already seen: pink, purple on the way, blue.
+const s6 = { tap: null };
+const OH_H = ['H3o', 'H5o', 'H7o', 'H3p', 'H4p'], CH_H = ['H4', 'H6', 'H8', 'HB1', 'HB4', 'HB5'];
+const cabMol = (form, glass, extra = {}) => stage({ view: 'mol', mol: views.cyan, form, inset: true, glass, dress: 'kitchen', solution: 'Red cabbage juice', ...extra });
+async function s6a() {
+  stage({ view: 'bench', glass: CABC.pink, dress: 'kitchen', showBottles: true, solution: 'Red cabbage juice' });
+  say('Lemon juice turns red cabbage juice pink and baking soda turns it blue. Something inside the juice must be changing. Let’s zoom in.');
+  controls([act('Zoom in', 'zoom', async () => {
+    controls([]); say('Zooming in…');
+    resetMol(views.cyan, 'red'); await zoomDive(views.cyan, { highways: false });
+    go(s6b);
+  })]);
+}
+async function s6b() {
+  const v = views.cyan; await cabMol('red', CABC.pink);
+  predictTag('Predict first');
+  say('This is the molecule that gives red cabbage juice its colour. Baking soda is a base, so it grabs H<sup>+</sup>. Which hydrogen do you think it will take? Tap one.');
+  startPick([...OH_H, ...CH_H], id => {
+    endPick(); s6.tap = id; v.setHalos([id], '#ffd84a'); predictTag('Your guess is in');
+    go(s6c);
+  }, 'Molecule model. Use arrow keys to move between hydrogens and Enter to choose one.');
+}
+async function s6c() {
+  const v = views.cyan;
+  const pour = async () => {
+    setBottles({}, true); controls([]); v.setHalos([]);
+    say('The baking soda pulls off an H<sup>+</sup>…');
+    await takeH(v, ['H7o']); busy = true;
+    say('…and the bonds shift to match. A new shape: purple!');
+    await Promise.all([v.morph('purple', 1.8), fadeGlass(CABC.purple, 1.2)]);
+    await sleep(.8);
+    say('Then a second H<sup>+</sup> goes…');
+    await takeH(v, ['H4p']); busy = true;
+    await Promise.all([v.morph('blue', 1.8), fadeGlass(CABC.blue, 1.2)]);
+    busy = false; go(s6d);
+  };
+  await cabMol('red', CABC.pink, { bottles: { base: pour } });
+  if (s6.tap) v.setHalos([s6.tap], '#ffd84a');
+  say('Let’s see. Tap the baking soda bottle.');
+  controls([act('Add baking soda water', 'base', pour)]);
+}
+async function s6d() {
+  const v = views.cyan, oh = OH_H.includes(s6.tap), took = s6.tap === 'H7o' || s6.tap === 'H4p';
+  const pour = async () => {
+    setBottles({}, true); controls([]); sub(''); v.setHalos([]);
+    say('The lemon juice brings the H<sup>+</sup> back…');
+    await giveH(v, ['H4p', 'H7o'], 'red'); busy = true;
+    await Promise.all([v.morph('red', 2.2), sleep(.6).then(() => fadeGlass(CABC.pink, 1.4))]);
+    busy = false; go(s6e);
+  };
+  await cabMol('blue', CABC.blue, { bottles: { acid: pour } });
+  v.setHalos(['O7', 'O4p'], '#7dff9b');
+  say(took ? 'You picked one of the two it took! Both came off oxygens, the red atoms.'
+    : oh ? 'Good thinking: you picked a hydrogen on an oxygen, the kind a base can take. It took the two on the circled oxygens.'
+      : 'It took two hydrogens from oxygens, the circled red atoms. Hydrogens on carbon hold on much more tightly.');
+  sub('Same atoms, but a new shape, and a new colour. Can lemon juice turn it back? Tap the lemon juice.');
+  controls([act('Add lemon juice', 'acid', pour)]);
+}
+async function s6e() {
+  await cabMol('red', CABC.pink, { showBottles: true });
+  endCard(5, { lead: 'Back to pink! The lemon juice gave the H⁺ back, and the molecule snapped back to its first shape.' });
+}
+
+// ═════ Step 7: new shape, new colour ═════
+// Light through the glass: predict which colour the pink shape soaks up, then the blue shape, then free play.
+const s7 = { p1: null, p2: null, tries: 0 };
+const S7_PINK = [{ value: 'pink', label: 'Pink', swatch: '#e04a8c' }, { value: 'green', label: 'Green', swatch: WHEEL[3].hex }, { value: 'blue', label: 'Blue', swatch: WHEEL[4].hex }];
+const S7_BLUE = [{ value: 'blue', label: 'Blue', swatch: WHEEL[4].hex }, { value: 'orange', label: 'Orange', swatch: WHEEL[1].hex }, { value: 'green', label: 'Green', swatch: WHEEL[3].hex }];
+const beamBench = (hex, absorb = null, extra = {}) => stage({ view: 'bench', beam: true, glass: hex, dress: 'kitchen', solution: 'Red cabbage juice', meter: { absorb }, ...extra }).then(() => setBeam(true, hex));
+async function s7a() {
+  beamBench(CABC.pink);
+  predict({ q: 'White light from the lamp has every colour in it. The pink juice soaks up one colour, and the rest comes out the other side. Which colour does it soak up?', options: S7_PINK, onPick: async v => {
+    s7.p1 = v; busy = true; say('Let’s look at the light…');
+    await slideAbsorb(530, 1.4); busy = false;
+    showPrediction(S7_PINK, v, 'green');
+    say({ green: 'Yes! It soaks up green. All the other colours mixed together look pink.',
+      pink: 'Not pink: pink is what’s left over! It soaks up green, and all the other colours mixed together look pink.',
+      blue: 'Not blue: it soaks up green. All the other colours mixed together look pink.' }[v]);
+    sub('Green and pink sit opposite each other on the colour wheel.');
+    controls([next('Now the blue shape', s7b)]);
+  } });
+}
+async function s7b() {
+  beamBench(CABC.blue);
+  predict({ q: 'Baking soda gave the molecule a new shape, and the juice turned blue. Which colour does the blue shape soak up?', options: S7_BLUE, onPick: async v => {
+    s7.p2 = v; busy = true; say('Let’s look…');
+    await slideAbsorb(600, 1.4); busy = false;
+    showPrediction(S7_BLUE, v, 'orange');
+    say({ orange: 'Right! It soaks up orange, the colour opposite blue on the wheel.',
+      blue: 'Not blue: blue is what’s left over. It soaks up orange, the colour opposite blue.',
+      green: 'Not green: it soaks up orange, the colour opposite blue on the wheel.' }[v]);
+    sub('So the new shape soaks up a different colour, and that’s why it looks different.');
+    controls([next('Try any colour', s7c)]);
+  } });
+}
+async function s7c() {
+  s7.tries = 0;
+  await beamBench(LIQUID.clear, null, { solution: '', meter: { absorb: null, tappable: true } });
+  say('Your turn. Imagine a liquid that soaks up any colour you like. Tap a colour on the spectrum and see what colour is left over.');
+  spectrumHandler = nm => {
+    nm = clamp(nm, 381, 699); meter.absorb = nm; drawMeter();
+    const i = sectorIndex(nm), seen = WHEEL[complementIndex(i)];
+    mainGlass.set(seen.hex); setBeam(true, seen.hex); s7.tries++;
+    say(`It soaks up ${WHEEL[i].key}, so it looks ${seen.key}.${s7.tries < 3 ? ' Try another colour.' : ''}`);
+    controls(s7.tries >= 2 ? [act('I’ve got it', 'check', () => go(s7d))] : []);
+  };
+  spectrumHandler.uv = () => {
+    meter.absorb = 'uv'; drawMeter(); mainGlass.set(LIQUID.clear); setBeam(true, null); s7.tries++;
+    say('That’s ultraviolet, which our eyes can’t see. Soaking it up takes away nothing we can see, so the liquid looks clear, like water.');
+    controls(s7.tries >= 2 ? [act('I’ve got it', 'check', () => go(s7d))] : []);
+  };
+}
+async function s7d() {
+  await beamBench(CABC.blue, 600);
+  endCard(6, { lead: s7.p1 === 'green' && s7.p2 === 'orange' ? 'You predicted both colours!' : 'The colour you see is the light that’s left over.' });
+}
+
+// ═════ Step 9: the pH scale ═════
+// Water a strong acid down, one glass at a time: each glass has 10 times less H⁺, and the cabbage
+// juice in it changes from red through pink to purple. The numbers that appear are the pH scale.
+// A plain lab acid is used (not lemon juice): a strong acid rises exactly one pH step per 10× dilution.
+const PH_HEX = { 1: '#d0103a', 2: '#d01a55', 3: '#c81e6a', 4: '#a8287e', 5: '#8a2d8e', 6: '#6a2c92', 7: CABC.purple,
+  8: '#3c3aa0', 9: CABC.blue, 10: '#1f78a8', 11: '#1f9a7a', 12: '#47ad4a', 13: '#a3bf34', 14: '#d8c22a' };
+const PH_ITEMS = [['lemon', 2, 0], ['vinegar', 3, 1], ['fizzy', 3, 2], ['coffee', 5, 0], ['water', 7, 0], ['salt', 7, 1], ['egg', 8, 2], ['soda', 9, 0], ['soap', 10, 1], ['magnesia', 10.5, 2]]; // [item, about pH, row]
+const S9_OPTS = [{ value: 'same', label: 'It stays the same pink' }, { value: 'purple', label: 'It slowly goes back to purple' }, { value: 'blue', label: 'It turns blue' }];
+const s9 = { p: null, filled: new Set(), soap: null };
+const ladder = Array.from({ length: 7 }, (_, i) => { const gl = makeGlass(-3.6 + i * 1.2); gl.g.scale.setScalar(.52); gl.g.visible = false; return gl; });
+const ladderTags = ladder.map(gl => { const t = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); t.scale.set(4.2, .6, 1); t.position.set(0, -.8, 2); t.renderOrder = 7; t.visible = false; gl.g.add(t); return t; });
+function showLadder(on, hex = CABC.purple) {
+  ladder.forEach((gl, i) => { gl.g.visible = on; gl.set(hex); ladderTags[i].visible = false; });
+  glassGlow.visible = !on; if (on) { benchCab.visible = false; glasses.forEach(g => { g.g.visible = false; }); }
+}
+function tagGlass(i, ph) { const t = ladderTags[i]; t.material.map = chipTexture('pH ' + ph); t.material.needsUpdate = true; t.visible = true; }
+async function pourAcross(from, to, hex) {
+  // a few drops arc from one small glass into the next, which is mostly water
+  busy = true;
+  const a = ladder[from].g.position, b = ladder[to].g.position, drops = [];
+  const c0 = new THREE.Color(ladder[from].current);
+  for (let i = 0; i < 3; i++) { const d = new THREE.Mesh(sphGeo, new THREE.MeshBasicMaterial({ color: c0 })); d.scale.setScalar(.09); scene.add(d); drops.push(d); }
+  await tween(.7, t => drops.forEach((d, i) => { const k = clamp(t * 1.5 - i * .22, 0, 1); d.visible = k > 0 && k < 1; d.position.set(lerp(a.x, b.x, k), 1.5 + Math.sin(k * Math.PI) * 1.1 - k * .4, .2); }));
+  drops.forEach(d => scene.remove(d));
+  await fadeGlass(hex, .7, ladder[to]); busy = false;
+}
+function showPhBar(on) {
+  const el = $('#phbar'); el.hidden = !on; el.classList.remove('strip'); if (!on) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="phmarks" aria-hidden="true"></div><div class="phcells" role="group" aria-label="The pH scale">${Array.from({ length: 14 }, (_, k) => `<button type="button" class="phc" data-ph="${k + 1}" disabled><span>${k + 1}</span></button>`).join('')}</div>
+    <div class="phends" aria-hidden="true"><span>more acidic</span><span>neutral</span><span>more basic</span></div>`;
+  refit();
+}
+function fillPh(ph) { s9.filled.add(ph); const c = $(`#phbar .phc[data-ph="${ph}"]`); if (c) { c.style.setProperty('--c', PH_HEX[ph]); c.classList.add('on'); } }
+const phStage = (extra = {}) => stage({ view: 'bench', glass: CABC.purple, dress: 'lab', showBottles: true, solution: '', lineup: 'ladder', ...extra });
+async function s9a() {
+  s9.filled.clear();
+  await stage({ view: 'bench', glass: CABC.pink, dress: 'kitchen', showBottles: false, solution: 'Red cabbage juice' });
+  predict({ q: 'Lemon juice and vinegar both turn red cabbage juice pink. But some acids are stronger than others. If we take a strong acid and keep watering it down, what will happen to its colour in the juice?', options: S9_OPTS, onPick: v => { s9.p = v; go(s9b); } });
+}
+async function s9b() {
+  let i = 0;
+  const water = async () => {
+    if (busy) return; controls([]); setBottles({}, true);
+    await pourAcross(i, i + 1, PH_HEX[i + 2]); i++; tagGlass(i, i + 1); fillPh(i + 1);
+    say(i < 6 ? `pH ${i + 1}: ten times less H<sup>+</sup> than the glass before.` : 'The last glass is almost plain water: pH 7.');
+    if (i < 6) controls([act('Water it down again', 'acid', water)]); else { await sleep(.9); go(s9c); }
+  };
+  const first = async () => {
+    controls([]); setBottles({}, true); sub('');
+    await addToGlass('acid', PH_HEX[1], ladder[0]); tagGlass(0, 1); fillPh(1);
+    say('Bright red. Now pour a few drops of it into the next glass, which is mostly water. That makes it 10 times weaker.');
+    controls([act('Water it down', 'acid', water)]);
+  };
+  const st = phStage({ bottles: { acid: first } });
+  showLadder(true); showPhBar(true); benchBottles.base.visible = false; benchBottles.acid.position.set(-5.0, 0, .6);
+  say('Each little glass has red cabbage juice in water. Tap the acid bottle to add a strong acid to the first one.');
+  await st;
+  sub(guessLine(S9_OPTS, s9.p));
+  controls([act('Add acid', 'acid', first)]);
+}
+async function s9c() {
+  const back = async () => {
+    controls([]); let i = 6;
+    ladder.forEach(gl => gl.set(CABC.purple)); ladderTags.forEach(t => { t.visible = false; });
+    say('Now a strong base, poured into the last glass…');
+    await addToGlass('base', PH_HEX[14], ladder[6]); tagGlass(6, 14); fillPh(14);
+    say('Yellow! And now water it down, glass by glass.');
+    const step = async () => {
+      if (busy) return; controls([]);
+      await pourAcross(i, i - 1, PH_HEX[14 - (7 - i)]); i--; const ph = 14 - (6 - i); tagGlass(i, ph); fillPh(ph);
+      if (i > 0) controls([act('Water it down again', 'base', step)]); else { await sleep(.9); go(s9d); }
+    };
+    controls([act('Water it down', 'base', step)]);
+  };
+  const st = phStage({ bottles: { base: back } });
+  showLadder(true); showPhBar(true); for (const ph of s9.filled) fillPh(ph);
+  for (let k = 0; k < 7; k++) { ladder[k].set(PH_HEX[k + 1]); tagGlass(k, k + 1); }
+  await st;
+  benchBottles.acid.visible = false; benchBottles.base.position.set(5.0, 0, .6);
+  say({ purple: 'You called it! The colour slowly went back to purple.', same: 'It didn’t stay the same: as it got weaker, the colour slowly went back to purple.',
+    blue: 'Not blue: watering an acid down makes it weaker, so it slowly goes back to purple, the colour of plain water.' }[s9.p] || 'As it got weaker, the colour slowly went back to purple.');
+  sub('These numbers are the <b>pH scale</b>. pH 1 has the most H<sup>+</sup>, and each step up has 10 times less. Plain water is pH 7. Now let’s try a base. Tap the base bottle.');
+  controls([act('Add base', 'base', back)]);
+}
+async function s9d() {
+  const st = phStage({ showBottles: false });
+  showLadder(true); showPhBar(true); for (let ph = 1; ph <= 14; ph++) fillPh(ph);
+  for (let k = 0; k < 7; k++) { ladder[k].set(PH_HEX[k + 8]); tagGlass(k, k + 8); }
+  await st;
+  predictTag('Predict');
+  say('Bases work the other way: pH 14 is a strong base, and 8 is a very weak one. So where do you think soap goes on the scale? Tap a number.');
+  const cells = [...document.querySelectorAll('#phbar .phc')];
+  cells.forEach(c => { c.disabled = false; c.onclick = () => { if (s9.soap !== null) return; s9.soap = +c.dataset.ph; c.classList.add('guess'); cells.forEach(x => { x.disabled = true; }); go(s9e); }; });
+  s9.soap = null;
+}
+async function s9e() {
+  const st = phStage({ showBottles: false });
+  showLadder(true); showPhBar(true); for (let ph = 1; ph <= 14; ph++) fillPh(ph);
+  for (let k = 0; k < 7; k++) { ladder[k].set(PH_HEX[k + 8]); tagGlass(k, k + 8); }
+  await st;
+  if (s9.soap) $(`#phbar .phc[data-ph="${s9.soap}"]`)?.classList.add('guess');
+  const marks = $('#phbar .phmarks'); let k = 0;
+  marks.innerHTML = PH_ITEMS.map(([id, ph, row]) => { const it = SORT_ITEMS.find(x => x.id === id);
+    return `<span class="phm" style="--x:${(ph - .5) / 14};--row:${row};--d:${(k++) * .15}s" title="${it.name}: about pH ${ph}">${it.ic}<i>${it.name}</i></span>`; }).join('');
+  const d = s9.soap == null ? null : Math.abs(s9.soap - 10);
+  say((d === 0 ? 'Spot on! Soap is about pH 10.' : d !== null && d <= 1 ? `Close! Soap is about pH 10, and you said ${s9.soap}.` : d !== null && s9.soap > 7 ? `Right side! Soap is a base, at about pH 10. You said ${s9.soap}.` : 'Soap is a base, at about pH 10.')
+    + ' Here are all the things from the sorting game, on the scale.');
+  sub('These are rough numbers: real ones change from brand to brand.');
+  controls([next('Finish this step', s9f, 'check')]);
+}
+async function s9f() {
+  const st = phStage({ showBottles: false });
+  showLadder(true); showPhBar(true); for (let ph = 1; ph <= 14; ph++) fillPh(ph);
+  for (let k = 0; k < 7; k++) { ladder[k].set(PH_HEX[k * 2 + 1 > 14 ? 14 : k * 2 + 1]); tagGlass(k, k * 2 + 1); }
+  await st;
+  endCard(8, { bwa: 'seven' });
 }
 
 // ═════ Layer 1: the colour change ═════
@@ -2002,7 +3142,7 @@ async function l2j3() {
   const v = views.acetic;
   await stage({ title: LAYERS[1], layer: 1, view: 'mol', mol: v, form: 'after', pairs: true, halos: ['Od', 'Oh'] });
   say('Spread between two oxygens, the extra charge is easier to carry, like a heavy bag held with two hands. So vinegar doesn’t mind letting its H<sup>+</sup> go. This idea, electrons spreading out, comes back when we get to colour.');
-  controls([next('Next', l2k)]);
+  controls([act('Finish', 'check', () => goTo(QUESTS.bonds.end))]);
 }
 async function l2k() {
   const v = views.fizz;
@@ -2024,7 +3164,7 @@ async function l2l() {
     controls([]); say('So it splits…');
     await v.morph('split', 2.6); spawnBubbles();
     say('…into carbon dioxide and water. Carbon dioxide is a gas, so it bubbles out. That’s the fizz when baking soda meets vinegar!');
-    controls([next('Next', l2m)]);
+    controls([act('Finish', 'check', () => goTo(QUESTS.reactions.end))]);
   })]);
 }
 async function l2m() {
@@ -2078,7 +3218,7 @@ const sq4 = joinStep('jm', 0, 4, 'Carbon has four outer electrons and no pairs: 
 async function sqEnd() {
   await stage({ title: SQ, layer: 1, view: 'mol', mol: views.jm, form: 'k4', pairs: true });
   say('Atoms join by sharing pairs of electrons. Chemists call these covalent bonds. Sometimes one atom takes the electrons completely instead. Then both atoms become charged ions that cling together: an ionic bond, like in table salt. Now, back to acids and bases.');
-  controls([next('Back to acids and bases', l2a)]);
+  controls([next('Acids and bases up close', l2i)]);
 }
 
 // ═════ Layer 3: why does anything have colour? ═════
@@ -2134,7 +3274,7 @@ async function l3b() {
   await stage({ title: LAYERS[2], layer: 2, view: 'bench', beam: true, meter: { absorb: 'all' } });
   setLightMode('solid', null); coverSolid(true);
   say('This solid absorbs every colour of visible light. What colour will it look?');
-  choiceGroup(shuffle([{ label: 'Black', swatch: '#141414', value: 'black' }, { label: 'White', swatch: '#fdfcfa', value: 'white' }, { label: 'Clear', swatch: 'transparent', value: 'clear' }]), val => {
+  choiceGroup(shuffle([{ label: 'Black', value: 'black' }, { label: 'White', value: 'white' }, { label: 'Clear', value: 'clear' }]), val => {
     coverSolid(false); setLightMode('solid', '#141414');
     say((val === 'black' ? 'Yes: black. ' : 'It’s black. ') + 'No light bounces back to your eye.');
     controls([next('Now a white solid', l3b2)]);
@@ -2150,7 +3290,7 @@ async function packetScene(o) {
   if (!packets.on) {
     await stage({ title: LAYERS[2], layer: 2, view: 'bench' });
     hideExtras(); activeMol = null; for (const v of Object.values(views)) v.group.visible = false;
-    themeTarget = 1; $('#app').dataset.mlTheme = 'dark'; setInset(false); setBottles({}); setSolution('');
+    setInset(false); setBottles({}); setSolution('');
   }
   Object.assign(packets, { on: true, draggable: false, photons: [], heat: [], jump: 0, electron: true, onCatch: null, liquid: null }, o);
   resetMix(); packets.arrived = 0; packets.caught.clear();
@@ -2241,10 +3381,10 @@ async function l3h() {
   };
 }
 function fitChain(n, dur) {
-  const L = (2 * n - 1) * 1.25, aspect = innerWidth / innerHeight, narrow = innerWidth <= 800;
-  const half = Math.max(L / 2 + 2.2, 4.2);
-  const dist = clamp(half / (Math.tan(17 * D2R) * Math.min(aspect, 1.7) * (narrow ? .9 : .62)), 7, narrow ? 120 : 48);
-  return setCamera([0, 60, dist], [0, 60, 0], dur);
+  const L = (2 * n - 1) * 1.25, half = Math.max(L / 2 + 2.2, 4.2);
+  const at = () => [[0, 60, clamp(fitDist(half, 3.4), 7, 140)], [0, 60, 0]];
+  resize(); lastFit = at; const [p, l] = at();
+  return setCamera(p, l, dur);
 }
 
 // ═════ Side quest: colours all around us ═════
@@ -2405,7 +3545,7 @@ async function l4m2() {
 async function l4m3() {
   await L4({ mol: views.methyl, form: 'acid', highways: true, slosh: true, glass: LIQUID.red, meter: { absorb: 505 } });
   say('…so electrons slosh all the way along. The jump shrinks, it catches blue-green light, and the glass looks red.');
-  controls([act('Final check', 'question', () => peel(3, 'Final check: seven questions, no hints. Your first answers are what count.', c1, 'Start'))]);
+  controls([next('Red cabbage’s many colours', cab0, 'leaf')]);
 }
 
 // ═════ Independent check: no hints, first answers count ═════
@@ -2562,7 +3702,7 @@ async function theEnd() {
   glasses[1].g.visible = glasses[2].g.visible = true; glasses[1].set('#7a3fa0'); glasses[2].set(LIQUID.blue);
   glasses[1].g.position.x = -2.7; glasses[2].g.position.x = 2.7;
   say('That’s the whole story. Acids give away H<sup>+</sup> and bases grab it with spare pairs. Moving H<sup>+</sup> reshapes a molecule’s electron highway. The highway sets the size of the energy jump, and the jump decides which colour goes missing. What’s left is the colour you see.');
-  controls([{ label: 'Revisit a layer', icon: 'mol', onClick: () => $('#map-btn').click() }, act('Start again', 'replay', () => showCover())]);
+  controls([act('Start again', 'replay', () => showCover())]);
 }
 
 // ───────────────────────── boot ─────────────────────────
@@ -2582,7 +3722,7 @@ function boot() {
   views.cyan = new MolView(cyanidin());
   addLabels(views.phenol, [{ text: 'Phenolphthalein' }]); addLabels(views.thymol, [{ text: 'Thymolphthalein' }]);
   addLabels(views.methyl, [{ text: 'Methyl orange' }]); addLabels(views.mamine, [{ text: 'Methylamine' }]);
-  addLabels(views.cyan, [{ text: 'Anthocyanin (from red cabbage)' }]); addLabels(views.chain, [{ text: 'A chain of double bonds' }]);
+  addLabels(views.cyan, [{ text: 'Red cabbage colour molecule' }]); addLabels(views.chain, [{ text: 'A chain of double bonds' }]);
   addLabels(views.hcl, [{ atoms: ['Cl', 'H1'], text: { apart: 'Hydrogen chloride', near: 'Hydrogen chloride' } }, { atoms: ['Cl'], text: { after: 'Chloride ion', separated: 'Chloride ion' } },
     { atoms: ['Ow', 'Hw1', 'Hw2'], text: { apart: 'Water', near: 'Water', after: 'Hydronium', separated: 'Hydronium' } }]);
   addLabels(views.amm, [{ atoms: ['Ow', 'Ha', 'Hb'], text: { apart: 'Hydronium', near: 'Hydronium', after: 'Water', separated: 'Water' } },
@@ -2599,13 +3739,60 @@ function boot() {
   bench.add(coverMol.group); coverMol.group.scale.setScalar(.32); coverMol.group.position.set(3.1, 5.6, .6);
   views.cover = coverMol;
   setBottles({});
-  opening = createOpening({ question: 'Why do indicators change colour?', onStart: startLesson, focusTarget: '#controls button' });
+  opening = createOpening({ question: 'Why do indicators change colour?', dark: true, onStart: startLesson, focusTarget: '#choices button, #controls button' });
+  buildStory(); renderStepper(); sizeSheet();
   resize(); requestAnimationFrame(frame);
   showCover();
   // development-only hooks for browser validation (inactive unless the URL ends in #dev)
   if (location.hash === '#dev') window.__dev = {
-    go: name => go(eval(name)), hist, evidence: () => evidence, packets, setLevel,
+    go: name => go(eval(name)), jump: n => jumpTo(n), quest: id => enterQuest(id), story, saved, hist, evidence: () => evidence, packets, setLevel,
     atomXY: id => activeMol ? project(activeMol.atomWorld(id)).slice(0, 2).map(v => Math.round(v)) : null,
+    ev: code => eval(code),
+    // validation: visit every screen and audit it; poll __dev.report() until done
+    auditAll: async (wait = 1600) => {
+      const res = window.__res = []; window.__done = false;
+      for (const [f, m] of SCREEN.entries()) {
+        try { crossing = true; go(f); } catch (e) { res.push([f.name, 'ERR ' + e.message]); continue; }
+        await new Promise(r => setTimeout(r, wait));
+        const a = window.__dev.audit(); if (a.length) res.push([f.name || '(end)', m.step || m.quest, a.map(x => x.name + ':' + JSON.stringify(x.r || x.h) + (x.vis ? ' in ' + JSON.stringify(x.vis) : '') + (x.over ? ' OVER' : ''))]);
+      }
+      window.__done = true;
+    },
+    report: () => JSON.stringify([window.__done, window.__res]),
+    // validation: what on this screen falls outside the visible scene area or under the panel
+    audit: () => {
+      const vr = visRect(), out = [], W = innerWidth, H = innerHeight;
+      const box = new THREE.Box3(), v = new THREE.Vector3();
+      const scr = o => {
+        box.makeEmpty(); o.updateWorldMatrix(true, true); o.traverseVisible(c => { if (c.isMesh && !c.isSprite && c.geometry) { c.geometry.computeBoundingBox(); box.union(c.geometry.boundingBox.clone().applyMatrix4(c.matrixWorld)); } }); if (box.isEmpty()) return null;
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (let i = 0; i < 8; i++) { v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z); const [x, y] = project(v); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+        return [x0, y0, x1, y1].map(Math.round);
+      };
+      const check = (name, r, tol = 4) => { if (!r) return; const bad = r[0] < vr.x - tol || r[1] < vr.y - tol || r[2] > vr.x + vr.w + tol || r[3] > vr.y + vr.h + tol; if (bad) out.push({ name, r, vis: [vr.x, vr.y, vr.x + vr.w, vr.y + vr.h].map(Math.round) }); };
+      const shown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+      if (activeMol) {
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (const id of Object.keys(activeMol.atomObj)) { if (activeMol.hiddenAtoms.has(id) || activeMol.atomObj[id].vis < .5) continue; const [x, y] = project(activeMol.atomWorld(id)); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+        check('molecule', [x0 - 15, y0 - 15, x1 + 15, y1 + 15].map(Math.round));
+        for (const l of activeMol.labels || []) if (l.sp.visible) { const [x, y] = project(l.sp.getWorldPosition(new THREE.Vector3())); check('chip ' + l.shown, [x - 60, y - 14, x + 60, y + 14].map(Math.round)); }
+        for (const k of ['acid', 'base']) if (shown(camBottles[k])) { const r = scr(camBottles[k].userData.body), f = visRect(true); if (r && (r[0] < -2 || r[2] > innerWidth + 2 || r[3] > f.y + f.h + 30)) out.push({ name: 'camBottle ' + k, r }); }
+      } else {
+        glasses.forEach((g, i) => { if (shown(g.g)) check('glass' + i, scr(g.g)); });
+        for (const k of ['acid', 'base']) if (shown(benchBottles[k])) check('bottle ' + k, scr(benchBottles[k].userData.body));
+        if (shown(lamp)) check('lamp', scr(lamp)); if (shown(screen)) check('screen', scr(screen));
+        if (shown(solid)) check('solid', scr(solid)); if (shown(eye)) check('eye', scr(eye));
+      }
+      const ex = $('#explain').getBoundingClientRect();
+      for (const sel of ['#phbar', '#meter', '#inset', '#inset-label', '#chart', '#palette', '#gallery', '#sort', '#legend', '#zoom', '#questbar']) {
+        const el = $(sel); if (!el || el.hidden || getComputedStyle(el).display === 'none') continue;
+        const r = el.getBoundingClientRect(); if (!r.width) continue;
+        const over = !NARROW() ? r.right > ex.left + 2 && r.left < ex.right && r.bottom > ex.top && r.top < ex.bottom : r.bottom > ex.top + 2 && r.top < ex.bottom;
+        if (over || r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) out.push({ name: sel, r: [r.left, r.top, r.right, r.bottom].map(Math.round), over });
+      }
+      const ctl = $('#explain'); if (ctl.scrollHeight > ctl.clientHeight + 2) out.push({ name: 'panel scrolls', h: [ctl.scrollHeight, ctl.clientHeight] });
+      return out;
+    },
     still: () => { if (activeMol) { activeMol.idle = false; activeMol.tRotX = activeMol.tRotY = 0; } }
   };
 }

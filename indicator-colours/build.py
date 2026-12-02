@@ -36,6 +36,11 @@ for key, value in parts.items():
     assert key in html, key
     html = html.replace(key, value)
 html = html.replace("__FONT__", font)
+# artwork (PNG on a flat green background; the app keys the green out as it loads)
+import json
+assets = {f.stem: "data:image/png;base64," + base64.b64encode(f.read_bytes()).decode() for f in sorted((ROOT / "assets").glob("*.png"))}
+assert "__ASSETS_MAP__" in html
+html = html.replace("__ASSETS_MAP__", json.dumps(assets))
 out = ROOT / "indicator-colours.html"
 out.write_text(html)
 print(out, round(out.stat().st_size / 1e6, 2), "MB")
